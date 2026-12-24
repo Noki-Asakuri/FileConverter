@@ -1,6 +1,6 @@
 # Change Log
 
-## Version 2.2.1
+## Version 2.3
 
 - Fixes: Word, Excel and PowerPoint conversions failing because of missing dlls in the installer.
 - Fixes: Converted file lost when several input files have the same output name.

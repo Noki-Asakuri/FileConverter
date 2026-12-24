@@ -180,7 +180,11 @@ namespace FileConverter.ConversionJobs
                 this.compressionConversionJob.State != ConversionState.Failed)
             {
                 this.Progress = this.compressionConversionJob.Progress;
+                System.Threading.Thread.Sleep(50);
             }
+
+            // When the compression is canceled, its thread can still be running.
+            this.compressionThread.Join();
 
             if (this.compressionConversionJob.State == ConversionState.Failed)
             {

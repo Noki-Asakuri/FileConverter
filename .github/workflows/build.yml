@@ -49,6 +49,11 @@ jobs:
         timeout-minutes: 5
         run: ./.github/scripts/smoke-test.ps1
 
+      - name: Upgrade the previous version
+        shell: pwsh
+        timeout-minutes: 8
+        run: ./.github/scripts/upgrade-test.ps1
+
       - uses: actions/upload-artifact@v7
         with:
           name: FileConverter-setup-unsigned

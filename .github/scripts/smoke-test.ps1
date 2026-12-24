@@ -73,6 +73,10 @@ trailer << /Root 1 0 R >>
 %%EOF
 '@
 
+# Many pages, converted in parallel: each page is wider than the previous one to check their order.
+Set-Content "$dir\pages.ps" '1 1 22 { << /PageSize [ 4 -1 roll 10 mul 100 add 100 ] >> setpagedevice 0 0 50 50 rectfill showpage } for'
+& "$bin\gswin64c.exe" -q -sDEVICE=pdfwrite -o "$dir\pages é.pdf" "$dir\pages.ps"
+
 function Convert-File($preset, $file) {
     $files = ($file | ForEach-Object { "`"$dir\$_`"" }) -join ' '
     Start-Process $exe -ArgumentList "--conversion-preset `"$preset`" $files" -PassThru
@@ -88,6 +92,7 @@ $readonly = Convert-File 'Delete' 'readonly.wav'
 $lock = [IO.File]::Open("$dir\locked.mp4", 'Open', 'Read', 'Read')
 $locked = Convert-File 'DeleteSame' 'locked.mp4'
 $closed = Convert-File 'Long' 'closed.mp4'
+$manyPages = Convert-File 'ToPng' 'pages é.pdf'
 $jobs = foreach ($type in $formats.Keys) { @{ Type = $type; Process = Convert-File "To$type" $formats[$type] } }
 
 $errors = @()
@@ -102,6 +107,7 @@ foreach ($job in $jobs) {
     if (-not $job.Process.WaitForExit(30000)) { $errors += "Conversion to $($job.Type) failed." }
     elseif ($job.Process.ExitCode -ne 0) { $errors += "Conversion to $($job.Type) crashed." }
 }
+if (-not $manyPages.WaitForExit(60000)) { $errors += 'Conversion of a document with many pages failed.' }
 if (-not $archive.WaitForExit(10000)) { $errors += 'Conversion to gif with archive failed or is stuck.' }
 if (-not (Get-ChildItem $dir -Recurse -Filter archive.mp4 | Where-Object DirectoryName -ne $dir)) { $errors += 'archive.mp4 was not archived.' }
 if (-not $closed.WaitForExit(60000)) { $errors += 'The application is still running after its window has been closed.' }
@@ -113,7 +119,7 @@ if (-not $readonly.WaitForExit(30000)) { $errors += 'The conversion is stuck whe
 if ($locked.HasExited) { $errors += 'The application crashed with a locked file.' }
 if ($damaged.HasExited) { $errors += 'The application crashed with a damaged document.' }
 if ($fail.HasExited) { $errors += 'The conversion that should fail did not.' }
-$long, $wav, $fail, $archive, $damaged, $same, $readonly, $locked, $closed + $jobs.Process | Where-Object { -not $_.HasExited } | Stop-Process -Force
+$long, $wav, $fail, $archive, $damaged, $same, $readonly, $locked, $closed, $manyPages + $jobs.Process | Where-Object { -not $_.HasExited } | Stop-Process -Force
 Get-Process ffmpeg -ErrorAction SilentlyContinue | Stop-Process -Force
 $lock.Close()
 
@@ -136,6 +142,15 @@ foreach ($output in 'readonly.wav', 'readonly.mp3', 'long.mkv', 'sound.wav', 'ar
 
 $pages = @(Get-ChildItem $dir -Filter 'document*.png').Count
 if ($pages -ne 2) { $errors += "Expected 2 images for document.pdf but found $pages." }
+
+$widths = foreach ($page in 1..22) {
+    $image = if ($page -eq 1) { "$dir\pages é.png" } else { "$dir\pages é ($page).png" }
+    if (Test-Path $image) { $header = [IO.File]::ReadAllBytes($image); $header[18] * 256 + $header[19] } else { 0 }
+}
+$expectedWidths = 1..22 | ForEach-Object { ($_ * 10 + 100) * 200 / 72 }
+for ($i = 0; $i -lt 22; $i++) { if ([Math]::Abs($widths[$i] - $expectedWidths[$i]) -gt 1) { $errors += "Page $($i + 1) is missing or misplaced (width: $($widths[$i]))." } }
+$logs = Get-ChildItem "$env:LOCALAPPDATA\FileConverter\Diagnostics-*-$($manyPages.Id)" | Get-ChildItem -Filter *.log
+if ($logs | Select-String -SimpleMatch 'render the document instead') { $errors += 'The page count can not be read without rendering the document.' }
 
 $kept = (Get-ChildItem $dir -Filter 'keep*').Name -join ', '
 if ($kept -ne 'keep.mp4') { $errors += "After a failure, expected only keep.mp4 but found: $kept." }

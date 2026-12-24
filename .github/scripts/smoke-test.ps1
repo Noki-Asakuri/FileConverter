@@ -7,6 +7,12 @@ $install = "$env:RUNNER_TEMP\install"
 Start-Process msiexec -ArgumentList "/a `"$msi`" /qn TARGETDIR=`"$install`"" -Wait
 $bin = (Get-ChildItem $install -Recurse -Filter FileConverter.exe).DirectoryName
 if (-not $bin) { throw 'FileConverter.exe is not in the installer.' }
+
+function Get-Languages($folder) { Get-ChildItem "$folder\Languages" -Recurse -File | ForEach-Object { $_.FullName.Substring($folder.Length) } }
+$languages = @(Get-Languages (Resolve-Path 'Application/FileConverter/bin/x64/Release').Path)
+if ($languages.Count -eq 0) { throw 'No language has been built.' }
+if (Compare-Object $languages @(Get-Languages $bin)) { throw 'The languages of the installer are not the ones of the build.' }
+"$($languages.Count) language files are in the installer."
 $exe = "$bin\FileConverter.exe"
 $dir = (New-Item -ItemType Directory "$env:RUNNER_TEMP\smoke").FullName
 

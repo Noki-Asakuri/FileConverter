@@ -58,6 +58,12 @@
     </Fragment>
 
     <Fragment>
+        <ComponentGroup Id="Languages" Directory="INSTALLFOLDER" Subdirectory="Languages">
+            <Files Include="$(var.FileConverter.TargetDir)Languages\**" />
+        </ComponentGroup>
+    </Fragment>
+
+    <Fragment>
         <ComponentGroup Id="ProductComponents" Directory="INSTALLFOLDER">
             <!-- Application -->
             <Component Guid="{EFA8CCE9-E501-4C80-AE33-710D11CC2525}">

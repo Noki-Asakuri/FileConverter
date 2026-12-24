@@ -33,7 +33,7 @@ For File Converter and its explorer extension:
 
 For the installer:
 
-* [Wix 5](http://wixtoolset.org/) (will be installed by nuget)
+* [Wix 7](http://wixtoolset.org/) (will be installed by nuget, building the installer means accepting its [maintenance fee agreement](https://wixtoolset.org/osmf/))
   * [Community Visual Studio Extension](https://marketplace.visualstudio.com/items?itemName=FireGiant.FireGiantHeatWaveDev17)
 * [Windows SDK Signing Tools for Desktop Apps](https://developer.microsoft.com/fr-fr/windows/downloads/windows-10-sdk)
 

@@ -39,12 +39,12 @@ Set-Content "$env:RUNNER_TEMP\report.ps" @'
 if ($LASTEXITCODE -ne 0) { throw 'Can not create the test document.' }
 
 $product = Install $old
-$folder = $product.InstallLocation.TrimEnd('\')
-$product | Format-List DisplayName, DisplayVersion, InstallLocation
+$folder = "$env:ProgramFiles\File Converter"
+$product | Format-List DisplayName, DisplayVersion
 Measure-Conversion $product.DisplayVersion "$folder\FileConverter.exe"
 
 $products = @(Install $new)
-$products | Format-List DisplayName, DisplayVersion, InstallLocation
+$products | Format-List DisplayName, DisplayVersion
 if ($products.Count -ne 1) { throw "$($products.Count) versions are installed after the upgrade." }
 
 function Get-Hashes($root) { Get-ChildItem $root -Recurse -File | ForEach-Object { "$($_.FullName.Substring($root.Length)) $((Get-FileHash $_.FullName).Hash)" } }

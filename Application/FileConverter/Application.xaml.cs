@@ -38,7 +38,7 @@ namespace FileConverter
         private static readonly Version Version = new Version()
                                                       {
                                                           Major = 2,
-                                                          Minor = 2,
+                                                          Minor = 3,
                                                           Patch = 0,
                                                       };
 
@@ -78,7 +78,7 @@ namespace FileConverter
 
         public static void AskForShutdown()
         {
-            Application.Current.Dispatcher.BeginInvoke((Action)(() => Application.Current.Shutdown(Debug.FirstErrorCode)));
+            Application.Current?.Dispatcher.BeginInvoke((Action)(() => Application.Current.Shutdown(Debug.FirstErrorCode)));
         }
 
         protected override void OnStartup(StartupEventArgs e)
@@ -145,11 +145,25 @@ namespace FileConverter
                         Thread.Sleep(1000);
                     }
 
+                    if (!upgradeService.UpgradeVersionDescription.NeedToUpgrade)
+                    {
+                        Debug.Log("The installer download failed, cancel the upgrade.");
+                        Debug.Release();
+                        return;
+                    }
+
                     string installerPath = upgradeService.UpgradeVersionDescription.InstallerPath;
                     if (!System.IO.File.Exists(installerPath))
                     {
                         Debug.LogError($"Can't find upgrade installer ({installerPath}). Try to restart the application.");
                         return;
+                    }
+
+                    if (this.needToRunConversionThread)
+                    {
+                        // The installer replaces files used by the conversions.
+                        Debug.Log("Wait for the end of the conversions.");
+                        Ioc.Default.GetRequiredService<IConversionService>().WaitForConversions();
                     }
 
                     // Start process.

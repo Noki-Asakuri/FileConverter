@@ -1,6 +1,6 @@
 ﻿<!-- Upgrade documentation: http://wixtoolset.org/documentation/manual/v3/howtos/updates/major_upgrade.html -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
-    <Package Name="File Converter" Language="1033" Version="2.2.0" Manufacturer="Adrien Allard" UpgradeCode="e3ca717b-a897-418a-bbef-5c7e35c76e4b" InstallerVersion="500">
+    <Package Name="File Converter" Language="1033" Version="2.3.0" Manufacturer="Adrien Allard" UpgradeCode="e3ca717b-a897-418a-bbef-5c7e35c76e4b" InstallerVersion="500">
         <Icon Id="icon.ico" SourceFile="..\Resources\Icons\ApplicationIcon.ico" />
         <Property Id="ARPPRODUCTICON" Value="icon.ico" />
         <SetProperty Id="ARPINSTALLLOCATION" Value="[ApplicationFolder]" After="CostFinalize" />
@@ -55,6 +55,12 @@
         <StandardDirectory Id="ProgramMenuFolder">
             <Directory Id="ApplicationStartMenuShortcut" Name="File Converter" />
         </StandardDirectory>
+    </Fragment>
+
+    <Fragment>
+        <ComponentGroup Id="Languages" Directory="INSTALLFOLDER" Subdirectory="Languages">
+            <Files Include="$(var.FileConverter.TargetDir)Languages\**" />
+        </ComponentGroup>
     </Fragment>
 
     <Fragment>
@@ -116,6 +122,29 @@
             </Component>
             <Component Guid="{cc317711-c6d6-42a4-8bc2-48b0f6adf6ef}">
                 <File Id="System.Threading.Tasks.Extensions.dll" Source="$(var.FileConverter.TargetDir)System.Threading.Tasks.Extensions.dll" KeyPath="yes" Checksum="yes" />
+            </Component>
+
+            <!-- NetOffice (Microsoft Office interop) -->
+            <Component Guid="{206c377a-0327-4c10-910d-1a03b25d52fd}">
+                <File Id="NetOffice.dll" Source="$(var.FileConverter.TargetDir)NetOffice.dll" KeyPath="yes" Checksum="yes" />
+            </Component>
+            <Component Guid="{a34f2fa4-6748-4955-9cf4-370d30548f77}">
+                <File Id="OfficeApi.dll" Source="$(var.FileConverter.TargetDir)OfficeApi.dll" KeyPath="yes" Checksum="yes" />
+            </Component>
+            <Component Guid="{e6afbf29-3d69-4457-8e52-892380b31ea3}">
+                <File Id="VBIDEApi.dll" Source="$(var.FileConverter.TargetDir)VBIDEApi.dll" KeyPath="yes" Checksum="yes" />
+            </Component>
+            <Component Guid="{3ce4877e-2ddf-4a30-807a-52c6c754f128}">
+                <File Id="WordApi.dll" Source="$(var.FileConverter.TargetDir)WordApi.dll" KeyPath="yes" Checksum="yes" />
+            </Component>
+            <Component Guid="{918d1226-ca5a-43e6-a3ad-725313163c40}">
+                <File Id="ExcelApi.dll" Source="$(var.FileConverter.TargetDir)ExcelApi.dll" KeyPath="yes" Checksum="yes" />
+            </Component>
+            <Component Guid="{b94a6d27-0574-464e-ae9b-122c32dc12bb}">
+                <File Id="PowerPointApi.dll" Source="$(var.FileConverter.TargetDir)PowerPointApi.dll" KeyPath="yes" Checksum="yes" />
+            </Component>
+            <Component Guid="{ed541b8a-fcfd-4a56-8340-090204ccdbfa}">
+                <File Id="stdole.dll" Source="$(var.FileConverter.TargetDir)stdole.dll" KeyPath="yes" Checksum="yes" />
             </Component>
 
             <Component Guid="{24efefd7-f7ef-4f4c-95d8-e6d136581a86}">

@@ -18,6 +18,8 @@ namespace FileConverter
         private static Regex directoryRegex = new Regex(@"^(?<drive>\\\\[^\\/:*?""""<>|\r\n]+\\|[A-Za-z]:\\)(?:(?<folders>[^\\]*)\\)*");
         private static Regex dateRegex = new Regex(@"\(d:(?<format>[^)]*)\)");
 
+        private static readonly HashSet<string> reservedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
         public static bool IsPathDriveLetterValid(string path)
         {
             return PathHelpers.driveLetterRegex.IsMatch(path);
@@ -108,6 +110,39 @@ namespace FileConverter
             }
 
             return path;
+        }
+
+        /// <summary>
+        /// Generate a unique path that will never be given to another caller, even if the file is not created yet.
+        /// All the jobs are prepared before the first conversion, so checking the existing files is not enough.
+        /// </summary>
+        public static string ReserveUniquePath(string path)
+        {
+            string baseExtension = System.IO.Path.GetExtension(path);
+            string basePath = path.Substring(0, path.Length - baseExtension.Length);
+            int index = 2;
+            lock (PathHelpers.reservedPaths)
+            {
+                while (System.IO.File.Exists(path) || !PathHelpers.reservedPaths.Add(path))
+                {
+                    path = $"{basePath} ({index}){baseExtension}";
+                    index++;
+                }
+            }
+
+            return path;
+        }
+
+        /// <summary>
+        /// Generate a unique path in the temporary folder. It contains the process id because several instances of the
+        /// application can convert files with the same name at the same time.
+        /// </summary>
+        public static string ReserveTemporaryPath(string fileName)
+        {
+            string name = System.IO.Path.GetFileNameWithoutExtension(fileName);
+            string extension = System.IO.Path.GetExtension(fileName);
+            int processId = System.Diagnostics.Process.GetCurrentProcess().Id;
+            return PathHelpers.ReserveUniquePath(System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"{name}-{processId}{extension}"));
         }
 
         public static bool CreateFolders(string filePath)

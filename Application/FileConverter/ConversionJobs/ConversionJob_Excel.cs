@@ -17,6 +17,7 @@ namespace FileConverter.ConversionJobs
 
         private string intermediateFilePath = string.Empty;
         private ConversionJob pdf2ImageConversionJob = null;
+        private bool isPdfExported = false;
 
         public ConversionJob_Excel() : base()
         {
@@ -37,22 +38,56 @@ namespace FileConverter.ConversionJobs
                 return 1;
             }
 
-            if (!this.TryLoadDocumentIfNecessary())
+            // Excel can't tell reliably how many pages will be printed (hidden or empty sheets, charts...), so export the
+            // intermediate pdf now and count its pages.
+            try
             {
+                if (!this.TryLoadDocumentIfNecessary())
+                {
+                    return 1;
+                }
+
+                this.intermediateFilePath = this.GenerateIntermediateFilePath();
+                this.ExportToPdf();
+
+                return ConversionJob_ImageMagick.GetPdfPageCount(this.intermediateFilePath);
+            }
+            catch (Exception exception)
+            {
+                // The export will be tried again during the conversion, that will report the error.
+                Debug.Log($"Can't count the pages of '{this.InputFilePath}': {exception}");
+                this.isPdfExported = false;
+                this.DeleteIntermediateFile();
                 return 1;
             }
+        }
 
-            int pagesCount = 0;
-            foreach (object sheet in this.document.Sheets)
+        protected override void OnConversionFailed()
+        {
+            base.OnConversionFailed();
+
+            // The pdf is an intermediate file only when the output is an image.
+            if (this.ConversionPreset.OutputType != OutputType.Pdf)
             {
-                Excel.Worksheet worksheet = sheet as Excel.Worksheet;
-                if (worksheet != null)
-                {
-                    pagesCount = worksheet.PageSetup.Pages.Count;
-                }
+                this.DeleteIntermediateFile();
+            }
+        }
+
+        private void DeleteIntermediateFile()
+        {
+            if (string.IsNullOrEmpty(this.intermediateFilePath))
+            {
+                return;
             }
 
-            return pagesCount;
+            try
+            {
+                File.Delete(this.intermediateFilePath);
+            }
+            catch (Exception exception)
+            {
+                Debug.Log($"Can't delete intermediate file '{this.intermediateFilePath}': {exception}.");
+            }
         }
 
         protected override void Initialize()
@@ -76,10 +111,10 @@ namespace FileConverter.ConversionJobs
             }
             else
             {
-                // Generate intermediate file path.
-                string fileName = Path.GetFileNameWithoutExtension(this.InputFilePath);
-                string tempPath = Path.GetTempPath();
-                this.intermediateFilePath = PathHelpers.GenerateUniquePath(tempPath + fileName + ".pdf");
+                if (!this.isPdfExported)
+                {
+                    this.intermediateFilePath = this.GenerateIntermediateFilePath();
+                }
 
                 ConversionPreset intermediatePreset = new ConversionPreset("Pdf to image", this.ConversionPreset, "pdf");
                 this.pdf2ImageConversionJob = ConversionJobFactory.Create(intermediatePreset, this.intermediateFilePath);
@@ -94,28 +129,21 @@ namespace FileConverter.ConversionJobs
                 throw new System.Exception("The conversion preset must be valid.");
             }
 
-            this.UserState = Properties.Resources.ConversionStateReadDocument;
-
-            if (!this.TryLoadDocumentIfNecessary())
+            if (!this.isPdfExported)
             {
-                this.ConversionFailed(Properties.Resources.ErrorUnableToUseMicrosoftOffice);
-                return;
+                this.UserState = Properties.Resources.ConversionStateReadDocument;
+
+                if (!this.TryLoadDocumentIfNecessary())
+                {
+                    this.ConversionFailed(Properties.Resources.ErrorUnableToUseMicrosoftOffice);
+                    return;
+                }
+
+                this.UserState = Properties.Resources.ConversionStateConversion;
+
+                this.ExportToPdf();
             }
 
-            // Make this document the active document.
-            this.document.Activate();
-
-            this.UserState = Properties.Resources.ConversionStateConversion;
-
-            Debug.Log("Convert excel document to pdf.");
-            this.document.ExportAsFixedFormat(Excel.Enums.XlFixedFormatType.xlTypePDF, this.intermediateFilePath);
-
-            Debug.Log($"Close excel document '{this.InputFilePath}'.");
-            this.document.Close(false);
-            this.document = null;
-
-            this.ReleaseOfficeApplicationInstanceIfNeeded();
-            
             if (this.pdf2ImageConversionJob != null)
             {
                 if (!System.IO.File.Exists(this.intermediateFilePath))
@@ -156,10 +184,10 @@ namespace FileConverter.ConversionJobs
 
             // Initialize excel application.
             Diagnostics.Debug.Log("Instantiate excel application via interop.");
-            this.application = new Excel.Application
-            {
-                Visible = false
-            };
+            // Keep the application first, to be able to quit it if one of the settings is refused.
+            this.application = new Excel.Application();
+            this.application.Visible = false;
+            this.application.DisplayAlerts = false;
         }
 
         protected override void ReleaseOfficeApplicationInstanceIfNeeded()
@@ -170,8 +198,51 @@ namespace FileConverter.ConversionJobs
             }
 
             Diagnostics.Debug.Log("Quit excel application via interop.");
-            this.application.Quit();
+            try
+            {
+                // The document is still opened when the conversion failed.
+                this.document?.Close(false);
+            }
+            catch (Exception exception)
+            {
+                Debug.Log($"Can't close excel document: {exception}.");
+            }
+
+            try
+            {
+                this.application.Quit();
+                this.application.Dispose();
+            }
+            catch (Exception exception)
+            {
+                Debug.Log($"Can't quit excel application: {exception}.");
+            }
+
+            this.document = null;
             this.application = null;
+        }
+
+        private string GenerateIntermediateFilePath()
+        {
+            string fileName = Path.GetFileNameWithoutExtension(this.InputFilePath);
+            return PathHelpers.ReserveTemporaryPath(fileName + ".pdf");
+        }
+
+        private void ExportToPdf()
+        {
+            // Make this document the active document.
+            this.document.Activate();
+
+            Debug.Log("Convert excel document to pdf.");
+            this.document.ExportAsFixedFormat(Excel.Enums.XlFixedFormatType.xlTypePDF, this.intermediateFilePath);
+
+            Debug.Log($"Close excel document '{this.InputFilePath}'.");
+            this.document.Close(false);
+            this.document = null;
+
+            this.ReleaseOfficeApplicationInstanceIfNeeded();
+
+            this.isPdfExported = true;
         }
 
         private async Task UpdateProgress()

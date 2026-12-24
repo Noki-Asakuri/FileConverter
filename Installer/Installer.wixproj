@@ -1,6 +1,8 @@
-﻿<Project Sdk="WixToolset.Sdk/5.0.2">
+﻿<Project Sdk="WixToolset.Sdk/7.0.1">
   <PropertyGroup>
-    <ProductVersion>2.2.0</ProductVersion>
+    <!-- Accept the Open Source Maintenance Fee EULA of WiX: https://wixtoolset.org/osmf/ -->
+    <AcceptEula>wix7</AcceptEula>
+    <ProductVersion>2.3.0</ProductVersion>
     <OutputName>FileConverter-setup</OutputName> <!-- https://github.com/firegiant/HeatWaveSupport/issues/73 -->
       <OutputPath>bin\$(Platform)\$(Configuration)\</OutputPath>
     <IntermediateOutputPath>obj\$(Platform)\$(Configuration)\</IntermediateOutputPath>
@@ -10,9 +12,8 @@
     <DefineConstants>Debug</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="WixToolset.Heat" Version="5.0.2" />
-    <PackageReference Include="WixToolset.NetFx.wixext" Version="5.0.2" />
-    <PackageReference Include="WixToolset.UI.wixext" Version="5.0.2" />
+    <PackageReference Include="WixToolset.NetFx.wixext" Version="7.0.1" />
+    <PackageReference Include="WixToolset.UI.wixext" Version="7.0.1" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Application\FileConverterExtension\FileConverterExtension.csproj">
@@ -31,14 +32,6 @@
       <RefProjectOutputGroups>Binaries;Content;Satellites</RefProjectOutputGroups>
       <RefTargetDir>INSTALLFOLDER</RefTargetDir>
     </ProjectReference>
-  </ItemGroup>
-  <ItemGroup>
-    <HarvestDirectory Include="..\Application\FileConverter\$(OutputPath)Languages">
-      <ComponentGroupName>Languages</ComponentGroupName>
-      <DirectoryRefId>INSTALLFOLDER</DirectoryRefId>
-      <PreprocessorVariable>var.FileConverter.TargetDir</PreprocessorVariable>
-      <SuppressRegistry>true</SuppressRegistry>
-    </HarvestDirectory>
   </ItemGroup>
   <!-- congigure the project to sign the installer. Comment this line to produce an unsigned installer. -->
   <Import Project=".\Installer.sign" Condition=" '$(Configuration)' == 'Release' " />

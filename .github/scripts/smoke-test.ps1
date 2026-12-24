@@ -1,0 +1,149 @@
+# Run real conversions with the files of the installer. Meant for a CI machine: it overwrites the user settings.
+$ErrorActionPreference = 'Stop'
+
+# Extract the installer rather than using the build output, to detect the files it misses.
+$msi = (Get-Item 'Installer/bin/x64/Release/*.msi').FullName
+$install = "$env:RUNNER_TEMP\install"
+Start-Process msiexec -ArgumentList "/a `"$msi`" /qn TARGETDIR=`"$install`"" -Wait
+$bin = (Get-ChildItem $install -Recurse -Filter FileConverter.exe).DirectoryName
+if (-not $bin) { throw 'FileConverter.exe is not in the installer.' }
+
+function Get-Languages($folder) { Get-ChildItem "$folder\Languages" -Recurse -File | ForEach-Object { $_.FullName.Substring($folder.Length) } }
+$languages = @(Get-Languages (Resolve-Path 'Application/FileConverter/bin/x64/Release').Path)
+if ($languages.Count -eq 0) { throw 'No language has been built.' }
+if (Compare-Object $languages @(Get-Languages $bin)) { throw 'The languages of the installer are not the ones of the build.' }
+"$($languages.Count) language files are in the installer."
+$exe = "$bin\FileConverter.exe"
+
+# Office is not available on CI machines: only check that the interop dlls can be loaded with all their dependencies.
+$loadTypes = "`$ErrorActionPreference = 'Stop'; foreach (`$name in 'NetOffice', 'WordApi', 'ExcelApi', 'PowerPointApi') { `$count = [Reflection.Assembly]::LoadFrom('$bin\' + `$name + '.dll').GetTypes().Count; `$name + ': ' + `$count + ' types loaded' }"
+powershell.exe -NoProfile -Command $loadTypes
+if ($LASTEXITCODE -ne 0) { throw 'The Office interop dlls can not be loaded.' }
+
+$dir = (New-Item -ItemType Directory "$env:RUNNER_TEMP\smoke").FullName
+
+New-Item 'HKCU:\Software\FileConverter' -Force | Set-ItemProperty -Name Path -Value $exe
+New-Item -ItemType Directory "$env:LOCALAPPDATA\FileConverter" -Force | Out-Null
+
+function Preset($name, $type, $extension, $action, $settings) {
+    $xml = ($settings.GetEnumerator() | ForEach-Object { "<Settings Key=`"$($_.Key)`" Value=`"$($_.Value)`" />" }) -join ''
+    "<ConversionPreset Name=`"$name`" OutputType=`"$type`"><InputTypes>$extension</InputTypes><InputPostConversionAction>$action</InputPostConversionAction>$xml<OutputFileNameTemplate>(p)(f)</OutputFileNameTemplate></ConversionPreset>"
+}
+
+# Every output format, with the file to convert.
+$formats = [ordered]@{
+    Aac = 'sound.mp3'; Flac = 'sound.mp3'; Mp3 = 'short.mp4'; Ogg = 'sound.mp3'
+    Avi = 'short.mp4'; Mkv = 'short.mp4'; Mp4 = 'movie.mkv'; Ogv = 'short.mp4'; Webm = 'short.mp4'; Gif = 'short.mp4'
+    Avif = 'image.png'; Ico = 'image.png'; Jpg = 'image.png'; Webp = 'image.png'; Pdf = 'image.png'
+    Png = 'document.pdf'
+}
+
+$presets = @(
+    # Encode in real time, long enough to fill the pipe where ffmpeg writes its progress.
+    Preset 'Long' 'Mkv' 'mp4' 'None' @{ EnableFFMPEGCustomCommand = 'True'; FFMPEGCustomCommand = '-vf realtime -preset ultrafast' }
+    Preset 'Wav8' 'Wav' 'mp3' 'None' @{ AudioEncodingMode = 'Wav8' }
+    Preset 'Fail' 'Mp4' 'mp4' 'Delete' @{ EnableFFMPEGCustomCommand = 'True'; FFMPEGCustomCommand = '-c:v doesnotexist' }
+    Preset 'Delete' 'Mp3' 'wav' 'Delete' @{}
+    Preset 'DeleteSame' 'Mp4' 'mp4' 'Delete' @{}
+    Preset 'Archive' 'Gif' 'mp4' 'MoveInArchiveFolder' @{}
+    foreach ($type in $formats.Keys) { Preset "To$type" $type $formats[$type].Split('.')[1] 'None' @{} }
+) -join ''
+Set-Content "$env:LOCALAPPDATA\FileConverter\Settings.user.xml" "<?xml version=`"1.0`" encoding=`"utf-8`"?><Settings SerializationVersion=`"4`"><MaximumNumberOfSimultaneousConversions>1</MaximumNumberOfSimultaneousConversions>$presets<ExitApplicationWhenConversionsFinished>true</ExitApplicationWhenConversionsFinished><DurationBetweenEndOfConversionsAndApplicationExit>0</DurationBetweenEndOfConversionsAndApplicationExit><CheckUpgradeAtStartup>false</CheckUpgradeAtStartup></Settings>"
+
+& "$bin\ffmpeg.exe" -v error -f lavfi -i testsrc=d=30:r=10 -pix_fmt yuv420p "$dir\long.mp4"
+& "$bin\ffmpeg.exe" -v error -f lavfi -i sine=d=2 "$dir\sound.mp3"
+Copy-Item "$dir\long.mp4" "$dir\keep.mp4"
+& "$bin\ffmpeg.exe" -v error -f lavfi -i testsrc=d=1:r=10 -f lavfi -i sine=d=1 -pix_fmt yuv420p "$dir\short.mp4"
+Copy-Item "$dir\short.mp4" "$dir\archive.mp4"
+& "$bin\ffmpeg.exe" -v error -i "$dir\short.mp4" "$dir\movie.mkv"
+& "$bin\ffmpeg.exe" -v error -f lavfi -i testsrc=d=1 -frames:v 1 "$dir\image.png"
+Set-Content "$dir\damaged.pdf" 'not a pdf'
+Copy-Item "$dir\long.mp4" "$dir\closed.mp4"
+Copy-Item "$dir\short.mp4" "$dir\locked.mp4"
+foreach ($file in 'same.wav', 'same.flac', 'readonly.wav') { & "$bin\ffmpeg.exe" -v error -i "$dir\sound.mp3" "$dir\$file" }
+Set-ItemProperty "$dir\readonly.wav" IsReadOnly $true
+# A minimal document with two pages.
+Set-Content "$dir\document.pdf" @'
+%PDF-1.4
+1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj
+2 0 obj << /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >> endobj
+3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] >> endobj
+4 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] >> endobj
+trailer << /Root 1 0 R >>
+%%EOF
+'@
+
+function Convert-File($preset, $file) {
+    $files = ($file | ForEach-Object { "`"$dir\$_`"" }) -join ' '
+    Start-Process $exe -ArgumentList "--conversion-preset `"$preset`" $files" -PassThru
+}
+
+$long = Convert-File 'Long' 'long.mp4'
+$wav = Convert-File 'Wav8' 'sound.mp3'
+$fail = Convert-File 'Fail' 'keep.mp4'
+$archive = Convert-File 'Archive' 'archive.mp4'
+$damaged = Convert-File 'ToPng' 'damaged.pdf'
+$same = Convert-File 'Delete' 'same.wav', 'same.flac'
+$readonly = Convert-File 'Delete' 'readonly.wav'
+$lock = [IO.File]::Open("$dir\locked.mp4", 'Open', 'Read', 'Read')
+$locked = Convert-File 'DeleteSame' 'locked.mp4'
+$closed = Convert-File 'Long' 'closed.mp4'
+$jobs = foreach ($type in $formats.Keys) { @{ Type = $type; Process = Convert-File "To$type" $formats[$type] } }
+
+$errors = @()
+# Close the window during the conversion.
+for ($i = 0; $i -lt 60 -and -not ((Test-Path "$dir\closed.mkv") -and $closed.MainWindowHandle -ne 0); $i++) { Start-Sleep -Milliseconds 250; $closed.Refresh() }
+if (-not $closed.CloseMainWindow()) { $errors += 'The window can not be closed.' }
+
+# The application exits by itself only when the conversion succeeds.
+if (-not $wav.WaitForExit(30000)) { $errors += '8-bit wav conversion failed.' }
+if (-not $long.WaitForExit(60000)) { $errors += 'Long conversion failed or is stuck.' }
+foreach ($job in $jobs) {
+    if (-not $job.Process.WaitForExit(30000)) { $errors += "Conversion to $($job.Type) failed." }
+    elseif ($job.Process.ExitCode -ne 0) { $errors += "Conversion to $($job.Type) crashed." }
+}
+if (-not $archive.WaitForExit(10000)) { $errors += 'Conversion to gif with archive failed or is stuck.' }
+if (-not (Get-ChildItem $dir -Recurse -Filter archive.mp4 | Where-Object DirectoryName -ne $dir)) { $errors += 'archive.mp4 was not archived.' }
+if (-not $closed.WaitForExit(60000)) { $errors += 'The application is still running after its window has been closed.' }
+elseif ($closed.ExitCode -ne 0) { $errors += 'The application crashed after its window has been closed.' }
+$duration = & "$bin\ffmpeg.exe" -i "$dir\closed.mkv" -c copy -f null - 2>&1 | Out-String
+if ($duration -notmatch 'Duration: 00:00:30') { $errors += 'The conversion has not been finished after closing the window.' }
+if (-not $same.WaitForExit(30000)) { $errors += 'Conversion of files with the same name failed.' }
+if (-not $readonly.WaitForExit(30000)) { $errors += 'The conversion is stuck when the input file is read-only.' }
+if ($locked.HasExited) { $errors += 'The application crashed with a locked file.' }
+if ($damaged.HasExited) { $errors += 'The application crashed with a damaged document.' }
+if ($fail.HasExited) { $errors += 'The conversion that should fail did not.' }
+$long, $wav, $fail, $archive, $damaged, $same, $readonly, $locked, $closed + $jobs.Process | Where-Object { -not $_.HasExited } | Stop-Process -Force
+Get-Process ffmpeg -ErrorAction SilentlyContinue | Stop-Process -Force
+$lock.Close()
+
+# Check that these jobs really ran and failed, the application could also be frozen.
+foreach ($job in @{ Name = 'fail'; Process = $fail }, @{ Name = 'damaged'; Process = $damaged }, @{ Name = 'locked'; Process = $locked }) {
+    $logs = Get-ChildItem "$env:LOCALAPPDATA\FileConverter\Diagnostics-*-$($job.Process.Id)" | Get-ChildItem -Filter *.log
+    if (-not ($logs | Select-String -SimpleMatch 'Conversion Failed.' -List)) { $errors += "The '$($job.Name)' job has not reported its failure." }
+}
+
+$sameFiles = (Get-ChildItem $dir -Filter 'same*' | Sort-Object Name).Name -join ', '
+if ($sameFiles -ne 'same (2).mp3, same.mp3') { $errors += "Expected two mp3 for the files with the same name but found: $sameFiles." }
+
+$lockedFiles = (Get-ChildItem $dir -Filter 'locked*').Name -join ', '
+if ($lockedFiles -ne 'locked.mp4') { $errors += "Expected only locked.mp4 but found: $lockedFiles." }
+
+foreach ($output in 'readonly.wav', 'readonly.mp3', 'long.mkv', 'sound.wav', 'archive.gif', 'sound.aac', 'sound.flac', 'short.mp3', 'sound.ogg', 'short.avi', 'short.mkv',
+    'movie.mp4', 'short.ogv', 'short.webm', 'short.gif', 'image.avif', 'image.ico', 'image.jpg', 'image.webp', 'image.pdf') {
+    if (-not (Test-Path "$dir\$output")) { $errors += "$output is missing." }
+}
+
+$pages = @(Get-ChildItem $dir -Filter 'document*.png').Count
+if ($pages -ne 2) { $errors += "Expected 2 images for document.pdf but found $pages." }
+
+$kept = (Get-ChildItem $dir -Filter 'keep*').Name -join ', '
+if ($kept -ne 'keep.mp4') { $errors += "After a failure, expected only keep.mp4 but found: $kept." }
+
+Get-ChildItem $dir -File | Format-Table Name, Length
+if ($errors) {
+    "Exit codes: long $($long.ExitCode), wav $($wav.ExitCode), fail $($fail.ExitCode)"
+    Get-ChildItem "$env:LOCALAPPDATA\FileConverter" -Recurse -Filter *.log | ForEach-Object { "--- $($_.FullName)"; Get-Content $_.FullName -Tail 40 }
+    Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = '.NET Runtime' } -MaxEvents 5 -ErrorAction SilentlyContinue | ForEach-Object Message
+    throw ($errors -join "`n")
+}

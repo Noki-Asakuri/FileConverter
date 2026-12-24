@@ -22,6 +22,7 @@ namespace FileConverter.ConversionJobs
 
         private readonly string initialInputPath;
         private int currentOutputFilePathIndex;
+        private bool canDeleteOutputFiles = false;
 
         public ConversionJob()
         {
@@ -101,7 +102,9 @@ namespace FileConverter.ConversionJobs
             {
                 this.state = value;
                 this.NotifyPropertyChanged();
-                Application.Current.Dispatcher.Invoke(() => this.cancelCommand?.NotifyCanExecuteChanged());
+
+                // There is no more application when the window has been closed before the end of the conversions.
+                Application.Current?.Dispatcher.BeginInvoke((Action)(() => this.cancelCommand?.NotifyCanExecuteChanged()));
             }
         }
 
@@ -213,6 +216,24 @@ namespace FileConverter.ConversionJobs
 
         public void PrepareConversion(params string[] outputFilePaths)
         {
+            this.PrepareConversionInternal(outputFilePaths);
+
+            if (this.State == ConversionState.Failed)
+            {
+                try
+                {
+                    // Release everything that has been acquired before the failure.
+                    this.OnConversionFailed();
+                }
+                catch (Exception exception)
+                {
+                    Debug.Log($"Can't clean the job after a preparation failure: {exception}.");
+                }
+            }
+        }
+
+        private void PrepareConversionInternal(string[] outputFilePaths)
+        {
             if (this.ConversionPreset == null)
             {
                 throw new Exception("The conversion preset must be valid.");
@@ -232,7 +253,19 @@ namespace FileConverter.ConversionJobs
             this.OutputFilePaths = outputFilePaths;
             if (this.OutputFilePaths.Length == 0)
             {
-                int outputFilesCount = this.GetOutputFilesCount();
+                int outputFilesCount;
+                try
+                {
+                    outputFilesCount = this.GetOutputFilesCount();
+                }
+                catch (Exception exception)
+                {
+                    // The input file can't be read.
+                    Debug.Log(exception.ToString());
+                    this.ConversionFailed(Properties.Resources.ErrorDuringJobInitialization);
+                    return;
+                }
+
                 this.OutputFilePaths = new string[outputFilesCount];
             }
 
@@ -261,8 +294,19 @@ namespace FileConverter.ConversionJobs
                     {
                         string inputExtension = System.IO.Path.GetExtension(this.InputFilePath);
                         string pathWithoutExtension = this.InputFilePath.Substring(0, this.InputFilePath.Length - inputExtension.Length);
-                        this.InputFilePath = PathHelpers.GenerateUniquePath(pathWithoutExtension + "_TEMP" + inputExtension);
-                        System.IO.File.Move(this.initialInputPath, this.InputFilePath);
+                        string temporaryInputPath = PathHelpers.ReserveUniquePath(pathWithoutExtension + "_TEMP" + inputExtension);
+                        try
+                        {
+                            System.IO.File.Move(this.initialInputPath, temporaryInputPath);
+                            this.InputFilePath = temporaryInputPath;
+                        }
+                        catch (Exception exception)
+                        {
+                            // The input file is probably locked by another application.
+                            Debug.Log(exception.ToString());
+                            this.ConversionFailed(exception.Message);
+                            return;
+                        }
                     }
                 }
 
@@ -276,7 +320,7 @@ namespace FileConverter.ConversionJobs
                 // Make the output path valid.
                 try
                 {
-                    path = PathHelpers.GenerateUniquePath(path, this.OutputFilePaths);
+                    path = PathHelpers.ReserveUniquePath(path);
                 }
                 catch (Exception exception)
                 {
@@ -339,6 +383,16 @@ namespace FileConverter.ConversionJobs
             
             try
             {
+                foreach (string outputFilePath in this.OutputFilePaths)
+                {
+                    if (System.IO.File.Exists(outputFilePath))
+                    {
+                        // Created since the preparation, by another application: neither overwrite it nor delete it.
+                        throw new Exception($"The file '{outputFilePath}' already exists.");
+                    }
+                }
+
+                this.canDeleteOutputFiles = true;
                 this.Convert();
             }
             catch (Exception exception)
@@ -347,6 +401,11 @@ namespace FileConverter.ConversionJobs
             }
 
             this.StateFlags = ConversionFlags.None;
+
+            if (this.State != ConversionState.Failed && !this.AtLeastOneOutputFilesExists())
+            {
+                this.ConversionFailed(Properties.Resources.ErrorCantFindOutputFiles);
+            }
 
             if (this.State == ConversionState.Failed)
             {
@@ -395,7 +454,8 @@ namespace FileConverter.ConversionJobs
         {
             Debug.Log("Conversion Failed.");
 
-            for (int index = 0; index < this.OutputFilePaths.Length; index++)
+            // Only delete the files created by this job.
+            for (int index = 0; this.canDeleteOutputFiles && index < this.OutputFilePaths.Length; index++)
             {
                 string outputFilePath = this.OutputFilePaths[index];
                 try
@@ -411,6 +471,8 @@ namespace FileConverter.ConversionJobs
                     Debug.Log($"An exception as been thrown: {exception}.");
                 }
             }
+
+            this.RestoreInputFileName();
         }
 
         protected virtual void OnConversionSucceed()
@@ -419,30 +481,47 @@ namespace FileConverter.ConversionJobs
 
             this.ChangeOutputFileTimestampToMatchOriginal();
 
-            // Apply the input post conversion action.
-            switch (this.InputPostConversionAction)
+            // Apply the input post conversion action (never touch the input file when some of the outputs are missing).
+            InputPostConversionAction postConversionAction = this.InputPostConversionAction;
+            if (postConversionAction != InputPostConversionAction.None && !this.AllOutputFilesExists())
             {
-                case InputPostConversionAction.None:
-                    break;
+                Debug.Log("Some output files are missing, the input file is kept.");
+                postConversionAction = InputPostConversionAction.None;
+                this.RestoreInputFileName();
+            }
 
-                case InputPostConversionAction.MoveInArchiveFolder:
-                    string basePath = System.IO.Path.GetDirectoryName(this.initialInputPath);
-                    string inputFilename = System.IO.Path.GetFileName(this.initialInputPath);
-                    string archivePath = basePath + "\\" + this.ConversionPreset.ConversionArchiveFolderName;
-                    if (!System.IO.Directory.Exists(archivePath))
-                    {
-                        System.IO.Directory.CreateDirectory(archivePath);
-                    }
+            try
+            {
+                switch (postConversionAction)
+                {
+                    case InputPostConversionAction.None:
+                        break;
 
-                    string newPath = PathHelpers.GenerateUniquePath(archivePath + "\\" + inputFilename);
-                    System.IO.File.Move(this.InputFilePath, newPath);
-                    Debug.Log($"Input file moved in archive folder: '{newPath}'");
-                    break;
+                    case InputPostConversionAction.MoveInArchiveFolder:
+                        string basePath = System.IO.Path.GetDirectoryName(this.initialInputPath);
+                        string inputFilename = System.IO.Path.GetFileName(this.initialInputPath);
+                        string archivePath = basePath + "\\" + this.ConversionPreset.ConversionArchiveFolderName;
+                        if (!System.IO.Directory.Exists(archivePath))
+                        {
+                            System.IO.Directory.CreateDirectory(archivePath);
+                        }
 
-                case InputPostConversionAction.Delete:
-                    System.IO.File.Delete(this.InputFilePath);
-                    Debug.Log($"Input file deleted: '{this.initialInputPath}'");
-                    break;
+                        string newPath = PathHelpers.GenerateUniquePath(archivePath + "\\" + inputFilename);
+                        System.IO.File.Move(this.InputFilePath, newPath);
+                        Debug.Log($"Input file moved in archive folder: '{newPath}'");
+                        break;
+
+                    case InputPostConversionAction.Delete:
+                        System.IO.File.Delete(this.InputFilePath);
+                        Debug.Log($"Input file deleted: '{this.initialInputPath}'");
+                        break;
+                }
+            }
+            catch (Exception exception)
+            {
+                // The conversion is done, but the input file is probably locked or read-only.
+                Debug.Log($"Can't move or delete the input file '{this.InputFilePath}': {exception}.");
+                this.RestoreInputFileName();
             }
 
             Debug.Log(string.Empty);
@@ -476,14 +555,50 @@ namespace FileConverter.ConversionJobs
             }
         }
 
+        /// <summary>
+        /// Give back its original name to the input file, if it has been renamed to let the output file use this name.
+        /// </summary>
+        private void RestoreInputFileName()
+        {
+            if (this.InputFilePath == this.initialInputPath)
+            {
+                return;
+            }
+
+            try
+            {
+                if (System.IO.File.Exists(this.InputFilePath) && !System.IO.File.Exists(this.initialInputPath))
+                {
+                    System.IO.File.Move(this.InputFilePath, this.initialInputPath);
+                    this.InputFilePath = this.initialInputPath;
+                }
+            }
+            catch (Exception exception)
+            {
+                Debug.Log($"Can't rename '{this.InputFilePath}' to '{this.initialInputPath}': {exception}.");
+            }
+        }
+
         private void ChangeOutputFileTimestampToMatchOriginal()
         {
             Debug.Log("Changing output files timestamp to match original timestamp ...");
 
-            var originalFileCreationTime = System.IO.File.GetCreationTimeUtc(this.InputFilePath);
-            var originalFileLastAccesTime = System.IO.File.GetLastAccessTimeUtc(this.InputFilePath);
-            var originalFileLastWriteTime = System.IO.File.GetLastWriteTimeUtc(this.InputFilePath);
-            Debug.Log($"  original timestamp: {originalFileCreationTime}, {originalFileLastAccesTime}, {originalFileLastWriteTime}");
+            DateTime originalFileCreationTime;
+            DateTime originalFileLastAccesTime;
+            DateTime originalFileLastWriteTime;
+            try
+            {
+                originalFileCreationTime = System.IO.File.GetCreationTimeUtc(this.InputFilePath);
+                originalFileLastAccesTime = System.IO.File.GetLastAccessTimeUtc(this.InputFilePath);
+                originalFileLastWriteTime = System.IO.File.GetLastWriteTimeUtc(this.InputFilePath);
+                Debug.Log($"  original timestamp: {originalFileCreationTime}, {originalFileLastAccesTime}, {originalFileLastWriteTime}");
+            }
+            catch (Exception exception)
+            {
+                // The input file may be unavailable (disconnected network drive for example).
+                Debug.Log($"Can't read the timestamp of '{this.InputFilePath}': {exception}.");
+                return;
+            }
 
             for (int index = 0; index < this.OutputFilePaths.Length; index++)
             {

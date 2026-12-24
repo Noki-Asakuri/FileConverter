@@ -1,5 +1,26 @@
 # Change Log
 
+## Version 2.3
+
+- Fixes: Word, Excel and PowerPoint conversions failing because of missing dlls in the installer.
+- Fixes: Converted file lost when several input files have the same output name.
+- Fixes: Conversion getting stuck, or application crash, when the input file is locked or read-only.
+- Fixes: Application still running, without window, when closed during a conversion (the conversions are now finished before exiting).
+- Fixes: Office files with the same name mixed up when converted to images at the same time.
+- Fixes: Word or Excel conversions getting stuck after a failure.
+- Fixes: PowerPoint conversions failing with a type mismatch error.
+- Fixes: PowerPoint conversions closing the presentations opened by the user.
+- Fixes: Excel to image conversions losing pages when there are several sheets.
+- Fixes: Long audio and video conversions getting stuck.
+- Fixes: Input file deleted, archived or left with a `_TEMP` name when the conversion failed.
+- Fixes: Crash when canceling a conversion to gif.
+- Fixes: Conversions to gif getting stuck when the input file is archived.
+- Fixes: Crash when converting a damaged document to image.
+- Fixes: 8-bit wav conversions always failing.
+- Fixes: Crash when starting several conversions within the same second.
+- Fixes: Automatic upgrade not launching the installer, or freezing when exiting during the download.
+- Tech: Update ffmpeg to v9.0.1, Ghostscript to 10.08.1, Magick.NET to v15.1, NetOffice to v1.9 (NetOfficeFw), WiX to v7 and other libraries.
+
 ## Version 2.2
 
 - New: AMD AMF hardware acceleration option for MP4/MKV H.264 conversions (thanks to bharatvansh).

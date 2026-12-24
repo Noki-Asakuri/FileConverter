@@ -37,7 +37,7 @@ namespace FileConverter.Diagnostics
                 }
             }
 
-            string diagnosticsFolderName = $"Diagnostics-{DateTime.Now.Hour}h{DateTime.Now.Minute}m{DateTime.Now.Second}s";
+            string diagnosticsFolderName = $"Diagnostics-{DateTime.Now.Hour}h{DateTime.Now.Minute}m{DateTime.Now.Second}s-{Process.GetCurrentProcess().Id}";
             
             Debug.diagnosticsFolderPath = Path.Combine(path, diagnosticsFolderName);
             Debug.diagnosticsFolderPath = PathHelpers.GenerateUniquePath(Debug.diagnosticsFolderPath);
@@ -98,12 +98,15 @@ namespace FileConverter.Diagnostics
         {
             Debug.Log("Diagnostics manager released correctly.");
 
-            foreach (KeyValuePair<int, DiagnosticsData> kvp in Debug.diagnosticsDataById)
+            lock (Debug.diagnosticsDataById)
             {
-                kvp.Value.Release();
-            }
+                foreach (KeyValuePair<int, DiagnosticsData> kvp in Debug.diagnosticsDataById)
+                {
+                    kvp.Value.Release();
+                }
 
-            Debug.diagnosticsDataById.Clear();
+                Debug.diagnosticsDataById.Clear();
+            }
         }
 
         private static void LogInternal(bool error, string log, ConsoleColor color)

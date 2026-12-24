@@ -23,12 +23,29 @@ namespace FileConverter.ConversionJobs
         {
         }
 
+        public static int GetPdfPageCount(string pdfFilePath)
+        {
+            ConversionJob_ImageMagick.InitializeGhostscript();
+
+            using (MagickImageCollection images = new MagickImageCollection())
+            {
+                images.Read(pdfFilePath);
+
+                return images.Count;
+            }
+        }
+
+        private static void InitializeGhostscript()
+        {
+            string applicationDirectory = System.IO.Path.GetDirectoryName(System.Reflection.Assembly.GetExecutingAssembly().Location);
+            MagickNET.SetGhostscriptDirectory(applicationDirectory);
+        }
+
         protected override void Initialize()
         {
             base.Initialize();
 
-            string applicationDirectory = System.IO.Path.GetDirectoryName(System.Reflection.Assembly.GetExecutingAssembly().Location);
-            MagickNET.SetGhostscriptDirectory(applicationDirectory);
+            ConversionJob_ImageMagick.InitializeGhostscript();
 
             this.isInputFilePdf = System.IO.Path.GetExtension(this.InputFilePath).ToLowerInvariant() == ".pdf";
 
@@ -42,14 +59,7 @@ namespace FileConverter.ConversionJobs
         {
             if (System.IO.Path.GetExtension(this.InputFilePath).ToLowerInvariant() == ".pdf")
             {
-                using (MagickImageCollection images = new MagickImageCollection())
-                {
-                    MagickReadSettings settings = new MagickReadSettings();
-                    settings.Density = new Density(1, 1);
-                    images.Read(this.InputFilePath);
-
-                    return images.Count;
-                }
+                return ConversionJob_ImageMagick.GetPdfPageCount(this.InputFilePath);
             }
 
             return 1;
@@ -134,6 +144,12 @@ namespace FileConverter.ConversionJobs
                 Debug.Log($"Load pdf {this.InputFilePath} succeed.");
 
                 this.pageCount = images.Count;
+                if (this.pageCount > this.OutputFilePaths.Length)
+                {
+                    // Some pages would overwrite each other.
+                    this.ConversionFailed($"The document has {this.pageCount} pages but {this.OutputFilePaths.Length} were expected.");
+                    return;
+                }
 
                 this.UserState = Properties.Resources.ConversionStateConversion;
 

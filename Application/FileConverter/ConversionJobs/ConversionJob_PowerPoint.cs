@@ -12,6 +12,10 @@ namespace FileConverter.ConversionJobs
 
     public class ConversionJob_PowerPoint : ConversionJob_Office
     {
+        // PowerPoint is a single instance application: every job shares the same process, potentially with the user.
+        private static readonly object PowerPointLock = new object();
+        private static int activeApplicationCount = 0;
+
         private PowerPoint.Presentation document;
         private PowerPoint.Application application;
 
@@ -69,8 +73,7 @@ namespace FileConverter.ConversionJobs
             {
                 // Generate intermediate file path.
                 string fileName = Path.GetFileNameWithoutExtension(this.InputFilePath);
-                string tempPath = Path.GetTempPath();
-                this.intermediateFilePath = PathHelpers.GenerateUniquePath(tempPath + fileName + ".pdf");
+                this.intermediateFilePath = PathHelpers.ReserveTemporaryPath(fileName + ".pdf");
 
                 ConversionPreset intermediatePreset = new ConversionPreset("Pdf to image", this.ConversionPreset, "pdf");
                 this.pdf2ImageConversionJob = ConversionJobFactory.Create(intermediatePreset, this.intermediateFilePath);
@@ -96,11 +99,16 @@ namespace FileConverter.ConversionJobs
             this.UserState = Properties.Resources.ConversionStateConversion;
 
             Debug.Log("Convert PowerPoint document to pdf.");
-            this.document.ExportAsFixedFormat(this.intermediateFilePath, PowerPoint.Enums.PpFixedFormatType.ppFixedFormatTypePDF);
+            lock (PowerPointLock)
+            {
+                // Don't use ExportAsFixedFormat: NetOffice calls it through late binding, and PowerPoint then rejects its
+                // optional PrintRange parameter with a "Type mismatch" error.
+                this.document.SaveAs(this.intermediateFilePath, PowerPoint.Enums.PpSaveAsFileType.ppSaveAsPDF);
 
-            Debug.Log($"Close PowerPoint document '{this.InputFilePath}'.");
-            this.document.Close();
-            this.document = null;
+                Debug.Log($"Close PowerPoint document '{this.InputFilePath}'.");
+                this.document.Close();
+                this.document = null;
+            }
 
             this.ReleaseOfficeApplicationInstanceIfNeeded();
             
@@ -144,7 +152,11 @@ namespace FileConverter.ConversionJobs
 
             // Initialize PowerPoint application.
             Debug.Log("Instantiate PowerPoint application via interop.");
-            this.application = new PowerPoint.Application();
+            lock (PowerPointLock)
+            {
+                this.application = new PowerPoint.Application();
+                activeApplicationCount++;
+            }
         }
 
         protected override void ReleaseOfficeApplicationInstanceIfNeeded()
@@ -154,9 +166,67 @@ namespace FileConverter.ConversionJobs
                 return;
             }
 
-            Diagnostics.Debug.Log("Quit PowerPoint application via interop.");
-            this.application.Quit();
-            this.application = null;
+            lock (PowerPointLock)
+            {
+                activeApplicationCount--;
+                bool hasQuit = false;
+
+                try
+                {
+                    // The document is still opened when the conversion failed.
+                    this.document?.Close();
+                }
+                catch (Exception exception)
+                {
+                    Debug.Log($"Can't close PowerPoint document: {exception}.");
+                }
+
+                try
+                {
+                    // Don't close PowerPoint if it is used by another job or by the user (it is only visible when the user opened it).
+                    if (activeApplicationCount == 0 &&
+                        this.application.Presentations.Count == 0 &&
+                        this.application.Visible != NetOffice.OfficeApi.Enums.MsoTriState.msoTrue)
+                    {
+                        hasQuit = true;
+                        Debug.Log("Quit PowerPoint application via interop.");
+                        this.application.Quit();
+                    }
+
+                    this.application.Dispose();
+
+                    if (hasQuit)
+                    {
+                        WaitForPowerPointExit();
+                    }
+                }
+                catch (Exception exception)
+                {
+                    Debug.Log($"Can't release PowerPoint application: {exception}.");
+                }
+
+                this.document = null;
+                this.application = null;
+            }
+        }
+
+        /// <summary>
+        /// Wait the end of the PowerPoint process, otherwise the next job could use an instance that is exiting.
+        /// </summary>
+        private static void WaitForPowerPointExit()
+        {
+            int sessionId = System.Diagnostics.Process.GetCurrentProcess().SessionId;
+            for (int retry = 0; retry < 50; retry++)
+            {
+                if (!Array.Exists(System.Diagnostics.Process.GetProcessesByName("POWERPNT"), process => process.SessionId == sessionId))
+                {
+                    return;
+                }
+
+                System.Threading.Thread.Sleep(100);
+            }
+
+            Debug.Log("PowerPoint is still running.");
         }
 
         private async Task UpdateProgress()
@@ -200,7 +270,10 @@ namespace FileConverter.ConversionJobs
             {
                 Debug.Log($"Load PowerPoint document '{this.InputFilePath}'.");
 
-                this.document = this.application.Presentations.Open(this.InputFilePath, readOnly: NetOffice.OfficeApi.Enums.MsoTriState.msoTrue, untitled: NetOffice.OfficeApi.Enums.MsoTriState.msoFalse, withWindow: NetOffice.OfficeApi.Enums.MsoTriState.msoFalse);
+                lock (PowerPointLock)
+                {
+                    this.document = this.application.Presentations.Open(this.InputFilePath, readOnly: NetOffice.OfficeApi.Enums.MsoTriState.msoTrue, untitled: NetOffice.OfficeApi.Enums.MsoTriState.msoFalse, withWindow: NetOffice.OfficeApi.Enums.MsoTriState.msoFalse);
+                }
             }
 
             return this.document != null;

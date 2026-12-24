@@ -40,7 +40,7 @@ namespace FileConverter.ConversionJobs
         {
             base.Cancel();
 
-            this.compressionConversionJob.Cancel();
+            this.compressionConversionJob?.Cancel();
         }
 
         protected override void Initialize()
@@ -105,11 +105,12 @@ namespace FileConverter.ConversionJobs
 
             // Generate intermediate file path.
             string fileName = Path.GetFileName(this.OutputFilePath);
-            string tempPath = Path.GetTempPath();
-            this.intermediateFilePath = PathHelpers.GenerateUniquePath(tempPath + fileName + ".wav");
+            this.intermediateFilePath = PathHelpers.ReserveTemporaryPath(fileName + ".wav");
 
             // Sub conversion job (for compression).
-            this.compressionConversionJob = ConversionJobFactory.Create(this.ConversionPreset, this.intermediateFilePath);
+            // The input file is managed by this job, so the sub job should not archive or delete it (the copy has no post conversion action).
+            ConversionPreset subJobPreset = new ConversionPreset(this.ConversionPreset.ShortName, this.ConversionPreset);
+            this.compressionConversionJob = ConversionJobFactory.Create(subJobPreset, this.intermediateFilePath);
             this.compressionConversionJob.PrepareConversion(this.OutputFilePath);
             this.compressionThread = Helpers.InstantiateThread("CDACompressionThread", this.CompressAsync);
         }

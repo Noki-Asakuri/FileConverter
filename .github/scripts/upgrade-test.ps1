@@ -9,7 +9,8 @@ $new = (Get-Item 'Installer/bin/x64/Release/*.msi').FullName
 function Install($msi) {
     $log = "$msi.log"
     $process = Start-Process msiexec -ArgumentList "/i `"$msi`" /qn /norestart /l*v `"$log`"" -Wait -PassThru
-    Select-String -Path $log -Pattern 'Disallowing installation' | ForEach-Object Line
+    $skipped = @(Select-String -Path $log -Pattern 'Disallowing installation')
+    if ($skipped) { throw "The installer skips some files: $($skipped[0].Line)" }
     if ($process.ExitCode -notin 0, 3010) { Get-Content $log -Tail 80; throw "The installation of $msi failed: $($process.ExitCode)." }
     Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -eq 'File Converter' }
 }
@@ -47,6 +48,7 @@ $products = @(Install $new)
 $products | Format-List DisplayName, DisplayVersion
 if ($products.Count -ne 1) { throw "$($products.Count) versions are installed after the upgrade." }
 
+Get-ChildItem "$folder\Languages" -Recurse -File | Group-Object { $_.VersionInfo.FileVersion } | Format-Table Count, Name
 function Get-Hashes($root) { Get-ChildItem $root -Recurse -File | ForEach-Object { "$($_.FullName.Substring($root.Length)) $((Get-FileHash $_.FullName).Hash)" } }
 $differences = Compare-Object @(Get-Hashes $extracted) @(Get-Hashes $folder)
 if ($differences) { $differences | Format-Table -AutoSize; throw 'The installed files are not the ones of the installer after the upgrade.' }

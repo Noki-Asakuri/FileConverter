@@ -48,8 +48,24 @@ $products = @(Install $new)
 $products | Format-List DisplayName, DisplayVersion
 if ($products.Count -ne 1) { throw "$($products.Count) versions are installed after the upgrade." }
 
-Get-ChildItem "$folder\Languages" -Recurse -File | Group-Object { $_.VersionInfo.FileVersion } | Format-Table Count, Name
 function Get-Hashes($root) { Get-ChildItem $root -Recurse -File | ForEach-Object { "$($_.FullName.Substring($root.Length)) $((Get-FileHash $_.FullName).Hash)" } }
 $differences = Compare-Object @(Get-Hashes $extracted) @(Get-Hashes $folder)
 if ($differences) { $differences | Format-Table -AutoSize; throw 'The installed files are not the ones of the installer after the upgrade.' }
 Measure-Conversion $products[0].DisplayVersion "$folder\FileConverter.exe"
+
+# Load a translation the way the application does, from a program next to it with the same configuration.
+Set-Content "$env:RUNNER_TEMP\language.cs" @'
+class Program
+{
+    static void Main()
+    {
+        var resources = new System.Resources.ResourceManager("FileConverter.Properties.Resources", System.Reflection.Assembly.Load("FileConverter"));
+        System.Console.Write(resources.GetString("ConversionStateFailed", new System.Globalization.CultureInfo("fr-FR")) != resources.GetString("ConversionStateFailed", System.Globalization.CultureInfo.InvariantCulture));
+    }
+}
+'@
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" -nologo "-out:$extracted\language.exe" "$env:RUNNER_TEMP\language.cs"
+Copy-Item "$extracted\FileConverter.exe.config" "$extracted\language.exe.config"
+$translated = & "$extracted\language.exe"
+if ($translated -ne 'True') { throw "The translations can not be loaded: $translated" }
+Write-Host 'The translations can be loaded.'

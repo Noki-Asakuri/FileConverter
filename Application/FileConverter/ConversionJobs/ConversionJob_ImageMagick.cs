@@ -3,14 +3,21 @@
 namespace FileConverter.ConversionJobs
 {
     using System;
+    using System.Diagnostics;
+    using System.Text.RegularExpressions;
+    using System.Threading;
 
-    using FileConverter.Diagnostics;
     using ImageMagick;
+
+    using Debug = FileConverter.Diagnostics.Debug;
 
     public class ConversionJob_ImageMagick : ConversionJob
     {
         private const float BaseDpiForPdfConversion = 200f;
-        private const int PdfSuperSamplingRatio = 1;
+        private const int MaximumPdfBatchSize = 4;
+
+        private static readonly int PdfWorkerCount = Math.Min(4, Environment.ProcessorCount);
+        private static readonly SemaphoreSlim PdfWorkers = new SemaphoreSlim(PdfWorkerCount);
 
         private bool isInputFilePdf;
         private int pageCount;
@@ -25,6 +32,15 @@ namespace FileConverter.ConversionJobs
 
         public static int GetPdfPageCount(string pdfFilePath)
         {
+            try
+            {
+                return ConversionJob_ImageMagick.QueryPdfPageCount(pdfFilePath);
+            }
+            catch (Exception exception)
+            {
+                Debug.Log($"Can't get the page count, render the document instead: {exception.Message}");
+            }
+
             ConversionJob_ImageMagick.InitializeGhostscript();
 
             using (MagickImageCollection images = new MagickImageCollection())
@@ -32,6 +48,36 @@ namespace FileConverter.ConversionJobs
                 images.Read(pdfFilePath);
 
                 return images.Count;
+            }
+        }
+
+        /// <summary>
+        /// Ask the page count to Ghostscript, a lot faster than rendering all the pages to count them.
+        /// </summary>
+        private static int QueryPdfPageCount(string pdfFilePath)
+        {
+            string applicationDirectory = System.IO.Path.GetDirectoryName(System.Reflection.Assembly.GetExecutingAssembly().Location);
+            string path = pdfFilePath.Replace('\\', '/');
+            ProcessStartInfo startInfo = new ProcessStartInfo(System.IO.Path.Combine(applicationDirectory, "gswin64c.exe"))
+            {
+                Arguments = $"-q -dNODISPLAY -dBATCH -dNOPAUSE \"--permit-file-read={path}\" \"-sPdfPath={path}\" -c \"PdfPath (r) file runpdfbegin (PageCount:) print pdfpagecount = quit\"",
+                CreateNoWindow = true,
+                UseShellExecute = false,
+                RedirectStandardOutput = true
+            };
+
+            using (Process process = Process.Start(startInfo))
+            {
+                string output = process.StandardOutput.ReadToEnd();
+                process.WaitForExit();
+
+                Match match = Regex.Match(output, @"PageCount:(\d+)");
+                if (process.ExitCode != 0 || !match.Success || !int.TryParse(match.Groups[1].Value, out int count) || count <= 0)
+                {
+                    throw new Exception($"Ghostscript exit code: {process.ExitCode}, output: {output}");
+                }
+
+                return count;
             }
         }
 
@@ -80,7 +126,6 @@ namespace FileConverter.ConversionJobs
             }
             else
             {
-                this.pageCount = 1;
                 MagickReadSettings readSettings = new MagickReadSettings();
 
                 string inputExtension = System.IO.Path.GetExtension(this.InputFilePath).ToLowerInvariant();
@@ -114,15 +159,13 @@ namespace FileConverter.ConversionJobs
                 using (MagickImage image = new MagickImage(this.InputFilePath, readSettings))
                 {
                     Debug.Log($"Load image {this.InputFilePath} succeed.");
-                    this.ConvertImage(image);
+                    this.ConvertImage(image, this.OutputFilePath);
                 }
             }
         }
 
         private void ConvertPdf()
         {
-            MagickReadSettings settings = new MagickReadSettings();
-
             float dpi = BaseDpiForPdfConversion;
             float scaleFactor = this.ConversionPreset.GetSettingsValue<float>(ConversionPreset.ConversionSettingKeys.ImageScale);
             if (Math.Abs(scaleFactor - 1f) >= 0.005f)
@@ -133,49 +176,127 @@ namespace FileConverter.ConversionJobs
             }
 
             Debug.Log($"Density: {dpi}dpi.");
-            settings.Density = new Density(dpi * PdfSuperSamplingRatio);
 
             this.UserState = Properties.Resources.ConversionStateReadDocument;
 
+            this.pageCount = ConversionJob_ImageMagick.GetPdfPageCount(this.InputFilePath);
+            if (this.pageCount > this.OutputFilePaths.Length)
+            {
+                // Some pages would overwrite each other.
+                this.ConversionFailed($"The document has {this.pageCount} pages but {this.OutputFilePaths.Length} were expected.");
+                return;
+            }
+
+            this.UserState = Properties.Resources.ConversionStateConversion;
+
+            // Convert small batches of pages in parallel, rather than loading the whole document in memory.
+            int batchSize = Math.Max(1, Math.Min(MaximumPdfBatchSize, this.pageCount / PdfWorkerCount));
+            int nextPageIndex = 0;
+            int convertedPageCount = 0;
+            Exception firstException = null;
+            object batchLock = new object();
+
+            void ConvertBatches()
+            {
+                while (true)
+                {
+                    // The workers are shared between all the conversions.
+                    PdfWorkers.Wait();
+                    try
+                    {
+                        int firstPageIndex;
+                        lock (batchLock)
+                        {
+                            if (firstException != null || this.State == ConversionState.Failed || nextPageIndex >= this.pageCount)
+                            {
+                                return;
+                            }
+
+                            firstPageIndex = nextPageIndex;
+                            nextPageIndex += batchSize;
+                        }
+
+                        int count = Math.Min(batchSize, this.pageCount - firstPageIndex);
+                        this.ConvertPdfPages(dpi, firstPageIndex, count, () =>
+                        {
+                            lock (batchLock)
+                            {
+                                convertedPageCount++;
+                                this.CurrentOutputFilePathIndex = convertedPageCount;
+                                this.Progress = convertedPageCount / (float)this.pageCount;
+                            }
+                        });
+                    }
+                    catch (Exception exception)
+                    {
+                        Debug.Log(exception.ToString());
+                        lock (batchLock)
+                        {
+                            firstException = firstException ?? exception;
+                        }
+                    }
+                    finally
+                    {
+                        PdfWorkers.Release();
+                    }
+                }
+            }
+
+            Thread[] threads = new Thread[Math.Min(PdfWorkerCount, (this.pageCount + batchSize - 1) / batchSize)];
+            for (int index = 0; index < threads.Length; index++)
+            {
+                threads[index] = Helpers.InstantiateThread("PdfPagesThread", ConvertBatches);
+                threads[index].Start();
+            }
+
+            foreach (Thread thread in threads)
+            {
+                thread.Join();
+            }
+
+            if (firstException != null)
+            {
+                this.ConversionFailed(firstException.Message);
+            }
+        }
+
+        private void ConvertPdfPages(float dpi, int firstPageIndex, int count, Action onPageConverted)
+        {
+            MagickReadSettings settings = new MagickReadSettings
+            {
+                Density = new Density(dpi),
+                FrameIndex = (uint)firstPageIndex,
+                FrameCount = (uint)count
+            };
+
             using (MagickImageCollection images = new MagickImageCollection())
             {
-                // Add all the pages of the pdf file to the collection
                 images.Read(this.InputFilePath, settings);
-                Debug.Log($"Load pdf {this.InputFilePath} succeed.");
-
-                this.pageCount = images.Count;
-                if (this.pageCount > this.OutputFilePaths.Length)
+                if (images.Count != count)
                 {
-                    // Some pages would overwrite each other.
-                    this.ConversionFailed($"The document has {this.pageCount} pages but {this.OutputFilePaths.Length} were expected.");
-                    return;
+                    throw new Exception($"Can't read the pages {firstPageIndex + 1} to {firstPageIndex + count} of the document.");
                 }
 
-                this.UserState = Properties.Resources.ConversionStateConversion;
-
-                foreach (MagickImage image in images)
+                for (int index = 0; index < count; index++)
                 {
-                    Debug.Log($"Write page {this.CurrentOutputFilePathIndex + 1}/{this.pageCount}.");
-
-                    if (PdfSuperSamplingRatio > 1)
+                    if (this.State == ConversionState.Failed)
                     {
-#pragma warning disable CS0162 // Unreachable code detected
-                        image.Scale(new Percentage(100 / PdfSuperSamplingRatio));
-#pragma warning restore CS0162 // Unreachable code detected
+                        return;
                     }
 
-                    this.ConvertImage(image, true);
-                    
-                    this.CurrentOutputFilePathIndex++;
+                    Debug.Log($"Write page {firstPageIndex + index + 1}/{this.pageCount}.");
+                    this.ConvertImage((MagickImage)images[index], this.OutputFilePaths[firstPageIndex + index], isPdfPage: true);
+                    onPageConverted();
                 }
             }
         }
 
-        private void ConvertImage(MagickImage image, bool ignoreScale = false)
+        private void ConvertImage(MagickImage image, string outputFilePath, bool isPdfPage = false)
         {
             image.Progress += this.Image_Progress;
 
-            if (!ignoreScale && this.ConversionPreset.IsRelevantSetting(ConversionPreset.ConversionSettingKeys.ImageScale))
+            // The scale of the pdf pages is applied by the density.
+            if (!isPdfPage && this.ConversionPreset.IsRelevantSetting(ConversionPreset.ConversionSettingKeys.ImageScale))
             {
                 float scaleFactor = this.ConversionPreset.GetSettingsValue<float>(ConversionPreset.ConversionSettingKeys.ImageScale);
                 if (Math.Abs(scaleFactor - 1f) >= 0.005f)
@@ -231,7 +352,7 @@ namespace FileConverter.ConversionJobs
                 }
             }
 
-            Debug.Log($"Convert image (output: {this.OutputFilePath}).");
+            Debug.Log($"Convert image (output: {outputFilePath}).");
             switch (this.ConversionPreset.OutputType)
             {
                 case OutputType.Avif:
@@ -240,7 +361,8 @@ namespace FileConverter.ConversionJobs
 
                 case OutputType.Png:
                     // http://stackoverflow.com/questions/27267073/imagemagick-lossless-max-compression-for-png
-                    image.Quality = 95;
+                    // It is slow for a small gain with the pages of a document. It is lossless in both cases.
+                    image.Quality = isPdfPage ? 75u : 95u;
                     break;
 
                 case OutputType.Jpg:
@@ -262,7 +384,7 @@ namespace FileConverter.ConversionJobs
                     return;
             }
 
-            image.Write(this.OutputFilePath);
+            image.Write(outputFilePath);
             image.Progress -= this.Image_Progress;
         }
 
@@ -274,8 +396,10 @@ namespace FileConverter.ConversionJobs
                 return;
             }
 
-            float alreadyCompletedPages = this.CurrentOutputFilePathIndex / (float)this.pageCount;
-            this.Progress = alreadyCompletedPages + ((float)eventArgs.Progress.ToDouble() / (100f * this.pageCount));
+            if (!this.isInputFilePdf)
+            {
+                this.Progress = (float)eventArgs.Progress.ToDouble() / 100f;
+            }
         }
     }
 }

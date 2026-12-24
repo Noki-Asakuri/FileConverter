@@ -2,6 +2,7 @@
 
 ## Version 2.3
 
+- New: Faster conversion of pdf and Office documents to images, with less memory used for the long documents.
 - Fixes: Word, Excel and PowerPoint conversions failing because of missing dlls in the installer.
 - Fixes: Converted file lost when several input files have the same output name.
 - Fixes: Conversion getting stuck, or application crash, when the input file is locked or read-only.

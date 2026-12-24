@@ -143,6 +143,9 @@
             <Component Guid="{b94a6d27-0574-464e-ae9b-122c32dc12bb}">
                 <File Id="PowerPointApi.dll" Source="$(var.FileConverter.TargetDir)PowerPointApi.dll" KeyPath="yes" Checksum="yes" />
             </Component>
+            <Component Guid="{ed541b8a-fcfd-4a56-8340-090204ccdbfa}">
+                <File Id="stdole.dll" Source="$(var.FileConverter.TargetDir)stdole.dll" KeyPath="yes" Checksum="yes" />
+            </Component>
 
             <Component Guid="{24efefd7-f7ef-4f4c-95d8-e6d136581a86}">
               <File Id="Magick.Native.dll" Source="$(var.FileConverter.TargetDir)Magick.Native-Q16-x64.dll" KeyPath="yes" Checksum="yes" />

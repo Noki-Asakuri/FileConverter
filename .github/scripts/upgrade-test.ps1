@@ -39,21 +39,8 @@ Set-Content "$env:RUNNER_TEMP\report.ps" @'
 & "$extracted\gswin64c.exe" -q -sDEVICE=pdfwrite -sPAPERSIZE=a4 -o "$env:RUNNER_TEMP\report.pdf" "$env:RUNNER_TEMP\report.ps"
 if ($LASTEXITCODE -ne 0) { throw 'Can not create the test document.' }
 
-$product = Install $old
-$folder = "$env:ProgramFiles\File Converter"
-$product | Format-List DisplayName, DisplayVersion
-Measure-Conversion $product.DisplayVersion "$folder\FileConverter.exe"
-
-$products = @(Install $new)
-$products | Format-List DisplayName, DisplayVersion
-if ($products.Count -ne 1) { throw "$($products.Count) versions are installed after the upgrade." }
-
-function Get-Hashes($root) { Get-ChildItem $root -Recurse -File | ForEach-Object { "$($_.FullName.Substring($root.Length)) $((Get-FileHash $_.FullName).Hash)" } }
-$differences = Compare-Object @(Get-Hashes $extracted) @(Get-Hashes $folder)
-if ($differences) { $differences | Format-Table -AutoSize; throw 'The installed files are not the ones of the installer after the upgrade.' }
-Measure-Conversion $products[0].DisplayVersion "$folder\FileConverter.exe"
-
-# Load a translation the way the application does, from a program next to it with the same configuration.
+# Load a translation from a program next to the application, with the same configuration. Only for information: it doesn't work with the
+# version 2.2 either, because nothing tells .NET to search in the Languages folder.
 Set-Content "$env:RUNNER_TEMP\language.cs" @'
 class Program
 {
@@ -64,8 +51,25 @@ class Program
     }
 }
 '@
-& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" -nologo "-out:$extracted\language.exe" "$env:RUNNER_TEMP\language.cs"
-Copy-Item "$extracted\FileConverter.exe.config" "$extracted\language.exe.config"
-$translated = & "$extracted\language.exe"
-if ($translated -ne 'True') { throw "The translations can not be loaded: $translated" }
-Write-Host 'The translations can be loaded.'
+function Show-Translation($version, $folder) {
+    & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" -nologo "-out:$folder\language.exe" "$env:RUNNER_TEMP\language.cs"
+    Copy-Item "$folder\FileConverter.exe.config" "$folder\language.exe.config"
+    Write-Host "Version ${version}: translations loaded: $(& "$folder\language.exe")"
+    Remove-Item "$folder\language.exe", "$folder\language.exe.config"
+}
+
+$product = Install $old
+$folder = "$env:ProgramFiles\File Converter"
+$product | Format-List DisplayName, DisplayVersion
+Measure-Conversion $product.DisplayVersion "$folder\FileConverter.exe"
+Show-Translation $product.DisplayVersion $folder
+
+$products = @(Install $new)
+$products | Format-List DisplayName, DisplayVersion
+if ($products.Count -ne 1) { throw "$($products.Count) versions are installed after the upgrade." }
+
+function Get-Hashes($root) { Get-ChildItem $root -Recurse -File | ForEach-Object { "$($_.FullName.Substring($root.Length)) $((Get-FileHash $_.FullName).Hash)" } }
+$differences = Compare-Object @(Get-Hashes $extracted) @(Get-Hashes $folder)
+if ($differences) { $differences | Format-Table -AutoSize; throw 'The installed files are not the ones of the installer after the upgrade.' }
+Measure-Conversion $products[0].DisplayVersion "$folder\FileConverter.exe"
+Show-Translation $products[0].DisplayVersion $folder

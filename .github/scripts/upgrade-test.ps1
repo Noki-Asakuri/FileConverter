@@ -30,7 +30,6 @@ function Measure-Conversion($version, $exe, $title, $preset, $files, $outputs) {
 
 function Measure-Conversions($version, $exe) {
     Measure-Conversion $version $exe 'Pdf of 40 pages to png' 'ToPng' "$env:RUNNER_TEMP\report.pdf" 40
-    Measure-Conversion $version $exe 'Video of 60s, mkv to mp4' 'ToMp4' "$env:RUNNER_TEMP\film.mkv" 1
     Measure-Conversion $version $exe '20 photos of 24 MP to webp, scaled to 25%' 'Quarter' @(1..20 | ForEach-Object { "$env:RUNNER_TEMP\photo$_.jpg" }) 20
 }
 
@@ -69,7 +68,7 @@ function Show-Translation($version, $folder) {
     Remove-Item "$folder\language.exe", "$folder\language.exe.config"
 }
 
-& "$extracted\ffmpeg.exe" -v error -f lavfi -i "testsrc2=s=1920x1080:d=60:r=30,noise=alls=12:allf=t" -f lavfi -i sine=d=60 -pix_fmt yuv420p -c:v libx264 -preset ultrafast -c:a aac "$env:RUNNER_TEMP\film.mkv"
+& "$extracted\ffmpeg.exe" -v error -f lavfi -i "testsrc2=s=1920x1080:d=40:r=30,noise=alls=12:allf=t" -f lavfi -i sine=d=40 -pix_fmt yuv420p -c:v libx264 -preset ultrafast -c:a aac "$env:RUNNER_TEMP\film.mkv"
 & "$extracted\ffmpeg.exe" -v error -f lavfi -i "testsrc2=s=6000x4000,noise=alls=12" -frames:v 1 -q:v 3 "$env:RUNNER_TEMP\photo1.jpg"
 2..20 | ForEach-Object { Copy-Item "$env:RUNNER_TEMP\photo1.jpg" "$env:RUNNER_TEMP\photo$_.jpg" }
 
@@ -89,4 +88,9 @@ function Get-Hashes($root) { Get-ChildItem $root -Recurse -File | ForEach-Object
 $differences = Compare-Object @(Get-Hashes $extracted) @(Get-Hashes $folder)
 if ($differences) { $differences | Format-Table -AutoSize; throw 'The installed files are not the ones of the installer after the upgrade.' }
 Measure-Conversions $products[0].DisplayVersion "$folder\FileConverter.exe"
+
+# The version 2.2 is stuck with the long videos, so compare with the normal conversion of the new version.
+Measure-Conversion 'new' "$folder\FileConverter.exe" 'Video of 40s, mkv to mp4' 'ToMp4' "$env:RUNNER_TEMP\film.mkv" 1
+(Get-Content $settings -Raw) -replace '<CopyStreamsWhenPossible>true', '<CopyStreamsWhenPossible>false' | Set-Content $settings
+Measure-Conversion 'new-without-copy' "$folder\FileConverter.exe" 'Video of 40s, mkv to mp4' 'ToMp4' "$env:RUNNER_TEMP\film.mkv" 1
 Show-Translation $products[0].DisplayVersion $folder

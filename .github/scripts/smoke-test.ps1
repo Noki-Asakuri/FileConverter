@@ -26,7 +26,6 @@ Copy-Item "$dir\long.mp4" "$dir\keep.mp4"
 
 function Convert-File($preset, $file) {
     Start-Process $exe -ArgumentList "--conversion-preset `"$preset`" `"$dir\$file`"" -PassThru
-    Start-Sleep 2 # The diagnostics folder is named after the current second.
 }
 
 $long = Convert-File 'Long' 'long.mp4'

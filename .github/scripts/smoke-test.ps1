@@ -50,6 +50,8 @@ if ($kept -ne 'keep.mp4') { $errors += "After a failure, expected only keep.mp4 
 
 Get-ChildItem $dir | Format-Table Name, Length
 if ($errors) {
-    Get-ChildItem "$env:LOCALAPPDATA\FileConverter\Diagnostics-*" -Recurse -File | ForEach-Object { "--- $($_.Name)"; Get-Content $_.FullName -Tail 40 }
+    "Exit codes: long $($long.ExitCode), wav $($wav.ExitCode), fail $($fail.ExitCode)"
+    Get-ChildItem "$env:LOCALAPPDATA\FileConverter" -Recurse -Filter *.log | ForEach-Object { "--- $($_.FullName)"; Get-Content $_.FullName -Tail 40 }
+    Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = '.NET Runtime' } -MaxEvents 5 -ErrorAction SilentlyContinue | ForEach-Object Message
     throw ($errors -join "`n")
 }

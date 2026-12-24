@@ -68,15 +68,23 @@ namespace FileConverter.Diagnostics
 
         public void Release()
         {
-            this.logFileWriter.Close();
-            this.logFileWriter = null;
+            lock (this.logMessages)
+            {
+                this.logFileWriter.Close();
+                this.logFileWriter = null;
+            }
         }
 
         public void Log(string log)
         {
-            this.logMessages.Add(log);
-            this.logFileWriter.WriteLine(log);
-            this.logFileWriter.Flush();
+            lock (this.logMessages)
+            {
+                this.logMessages.Add(log);
+
+                // Conversions can still be running after the release of the diagnostics.
+                this.logFileWriter?.WriteLine(log);
+                this.logFileWriter?.Flush();
+            }
 
             this.OnPropertyChanged(nameof(this.Content));
         }

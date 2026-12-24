@@ -1,8 +1,11 @@
 # Change Log
 
-## Unreleased
+## Version 2.2.1
 
 - Fixes: Word, Excel and PowerPoint conversions failing because of missing dlls in the installer.
+- Fixes: Converted file lost when several input files have the same output name.
+- Fixes: Conversion getting stuck, or application crash, when the input file is locked or read-only.
+- Fixes: Application still running, without window, when closed during a conversion (the conversions are now finished before exiting).
 - Fixes: PowerPoint conversions failing with a type mismatch error.
 - Fixes: PowerPoint conversions closing the presentations opened by the user.
 - Fixes: Excel to image conversions losing pages when there are several sheets.

@@ -106,7 +106,7 @@ namespace FileConverter.ConversionJobs
             // Generate intermediate file path.
             string fileName = Path.GetFileName(this.OutputFilePath);
             string tempPath = Path.GetTempPath();
-            this.intermediateFilePath = PathHelpers.GenerateUniquePath(tempPath + fileName + ".wav");
+            this.intermediateFilePath = PathHelpers.ReserveUniquePath(tempPath + fileName + ".wav");
 
             // Sub conversion job (for compression).
             // The input file is managed by this job, so the sub job should not archive or delete it (the copy has no post conversion action).

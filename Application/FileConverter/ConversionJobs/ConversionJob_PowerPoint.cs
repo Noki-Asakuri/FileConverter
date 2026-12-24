@@ -15,7 +15,6 @@ namespace FileConverter.ConversionJobs
         // PowerPoint is a single instance application: every job shares the same process, potentially with the user.
         private static readonly object PowerPointLock = new object();
         private static int activeApplicationCount = 0;
-        private static bool wasRunningBeforeConversion = false;
 
         private PowerPoint.Presentation document;
         private PowerPoint.Application application;
@@ -75,7 +74,7 @@ namespace FileConverter.ConversionJobs
                 // Generate intermediate file path.
                 string fileName = Path.GetFileNameWithoutExtension(this.InputFilePath);
                 string tempPath = Path.GetTempPath();
-                this.intermediateFilePath = PathHelpers.GenerateUniquePath(tempPath + fileName + ".pdf");
+                this.intermediateFilePath = PathHelpers.ReserveUniquePath(tempPath + fileName + ".pdf");
 
                 ConversionPreset intermediatePreset = new ConversionPreset("Pdf to image", this.ConversionPreset, "pdf");
                 this.pdf2ImageConversionJob = ConversionJobFactory.Create(intermediatePreset, this.intermediateFilePath);
@@ -156,11 +155,6 @@ namespace FileConverter.ConversionJobs
             Debug.Log("Instantiate PowerPoint application via interop.");
             lock (PowerPointLock)
             {
-                if (activeApplicationCount == 0)
-                {
-                    wasRunningBeforeConversion = System.Diagnostics.Process.GetProcessesByName("POWERPNT").Length > 0;
-                }
-
                 this.application = new PowerPoint.Application();
                 activeApplicationCount++;
             }
@@ -176,6 +170,7 @@ namespace FileConverter.ConversionJobs
             lock (PowerPointLock)
             {
                 activeApplicationCount--;
+                bool hasQuit = false;
 
                 try
                 {
@@ -189,14 +184,22 @@ namespace FileConverter.ConversionJobs
 
                 try
                 {
-                    // Don't close PowerPoint if it is used by another job or by the user.
-                    if (activeApplicationCount == 0 && !wasRunningBeforeConversion && this.application.Presentations.Count == 0)
+                    // Don't close PowerPoint if it is used by another job or by the user (it is only visible when the user opened it).
+                    if (activeApplicationCount == 0 &&
+                        this.application.Presentations.Count == 0 &&
+                        this.application.Visible != NetOffice.OfficeApi.Enums.MsoTriState.msoTrue)
                     {
+                        hasQuit = true;
                         Debug.Log("Quit PowerPoint application via interop.");
                         this.application.Quit();
                     }
 
                     this.application.Dispose();
+
+                    if (hasQuit)
+                    {
+                        WaitForPowerPointExit();
+                    }
                 }
                 catch (Exception exception)
                 {
@@ -206,6 +209,25 @@ namespace FileConverter.ConversionJobs
                 this.document = null;
                 this.application = null;
             }
+        }
+
+        /// <summary>
+        /// Wait the end of the PowerPoint process, otherwise the next job could use an instance that is exiting.
+        /// </summary>
+        private static void WaitForPowerPointExit()
+        {
+            int sessionId = System.Diagnostics.Process.GetCurrentProcess().SessionId;
+            for (int retry = 0; retry < 50; retry++)
+            {
+                if (!Array.Exists(System.Diagnostics.Process.GetProcessesByName("POWERPNT"), process => process.SessionId == sessionId))
+                {
+                    return;
+                }
+
+                System.Threading.Thread.Sleep(100);
+            }
+
+            Debug.Log("PowerPoint is still running.");
         }
 
         private async Task UpdateProgress()

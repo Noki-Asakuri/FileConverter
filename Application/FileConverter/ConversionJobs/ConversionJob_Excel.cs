@@ -57,6 +57,7 @@ namespace FileConverter.ConversionJobs
                 // The export will be tried again during the conversion, that will report the error.
                 Debug.Log($"Can't count the pages of '{this.InputFilePath}': {exception}");
                 this.isPdfExported = false;
+                this.DeleteIntermediateFile();
                 return 1;
             }
         }
@@ -66,7 +67,15 @@ namespace FileConverter.ConversionJobs
             base.OnConversionFailed();
 
             // The pdf is an intermediate file only when the output is an image.
-            if (this.pdf2ImageConversionJob == null)
+            if (this.ConversionPreset.OutputType != OutputType.Pdf)
+            {
+                this.DeleteIntermediateFile();
+            }
+        }
+
+        private void DeleteIntermediateFile()
+        {
+            if (string.IsNullOrEmpty(this.intermediateFilePath))
             {
                 return;
             }
@@ -196,7 +205,7 @@ namespace FileConverter.ConversionJobs
         private string GenerateIntermediateFilePath()
         {
             string fileName = Path.GetFileNameWithoutExtension(this.InputFilePath);
-            return PathHelpers.GenerateUniquePath(Path.GetTempPath() + fileName + ".pdf");
+            return PathHelpers.ReserveUniquePath(Path.GetTempPath() + fileName + ".pdf");
         }
 
         private void ExportToPdf()

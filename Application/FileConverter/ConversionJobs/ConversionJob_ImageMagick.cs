@@ -144,6 +144,12 @@ namespace FileConverter.ConversionJobs
                 Debug.Log($"Load pdf {this.InputFilePath} succeed.");
 
                 this.pageCount = images.Count;
+                if (this.pageCount > this.OutputFilePaths.Length)
+                {
+                    // Some pages would overwrite each other.
+                    this.ConversionFailed($"The document has {this.pageCount} pages but {this.OutputFilePaths.Length} were expected.");
+                    return;
+                }
 
                 this.UserState = Properties.Resources.ConversionStateConversion;
 

@@ -14,6 +14,12 @@ if ($languages.Count -eq 0) { throw 'No language has been built.' }
 if (Compare-Object $languages @(Get-Languages $bin)) { throw 'The languages of the installer are not the ones of the build.' }
 "$($languages.Count) language files are in the installer."
 $exe = "$bin\FileConverter.exe"
+
+# Office is not available on CI machines: only check that the interop dlls can be loaded with all their dependencies.
+$loadTypes = "`$ErrorActionPreference = 'Stop'; foreach (`$name in 'NetOffice', 'WordApi', 'ExcelApi', 'PowerPointApi') { `$count = [Reflection.Assembly]::LoadFrom('$bin\' + `$name + '.dll').GetTypes().Count; `$name + ': ' + `$count + ' types loaded' }"
+powershell.exe -NoProfile -Command $loadTypes
+if ($LASTEXITCODE -ne 0) { throw 'The Office interop dlls can not be loaded.' }
+
 $dir = (New-Item -ItemType Directory "$env:RUNNER_TEMP\smoke").FullName
 
 New-Item 'HKCU:\Software\FileConverter' -Force | Set-ItemProperty -Name Path -Value $exe

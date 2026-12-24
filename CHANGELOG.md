@@ -14,7 +14,7 @@
 - Fixes: 8-bit wav conversions always failing.
 - Fixes: Crash when starting several conversions within the same second.
 - Fixes: Automatic upgrade not launching the installer, or freezing when exiting during the download.
-- Tech: Update ffmpeg to v9.0.1, Ghostscript to 10.08.1, Magick.NET to v15.1 and other libraries.
+- Tech: Update ffmpeg to v9.0.1, Ghostscript to 10.08.1, Magick.NET to v15.1, NetOffice to v1.9 (NetOfficeFw), WiX to v7 and other libraries.
 
 ## Version 2.2
 

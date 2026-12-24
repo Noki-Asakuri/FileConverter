@@ -159,6 +159,13 @@ namespace FileConverter
                         return;
                     }
 
+                    if (this.needToRunConversionThread)
+                    {
+                        // The installer replaces files used by the conversions.
+                        Debug.Log("Wait for the end of the conversions.");
+                        Ioc.Default.GetRequiredService<IConversionService>().WaitForConversions();
+                    }
+
                     // Start process.
                     Debug.Log($"Start file converter upgrade from version {ApplicationVersion} to {upgradeService.UpgradeVersionDescription.LatestVersion}.");
 

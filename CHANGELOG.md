@@ -6,6 +6,8 @@
 - Fixes: Converted file lost when several input files have the same output name.
 - Fixes: Conversion getting stuck, or application crash, when the input file is locked or read-only.
 - Fixes: Application still running, without window, when closed during a conversion (the conversions are now finished before exiting).
+- Fixes: Office files with the same name mixed up when converted to images at the same time.
+- Fixes: Word or Excel conversions getting stuck after a failure.
 - Fixes: PowerPoint conversions failing with a type mismatch error.
 - Fixes: PowerPoint conversions closing the presentations opened by the user.
 - Fixes: Excel to image conversions losing pages when there are several sheets.

@@ -583,10 +583,22 @@ namespace FileConverter.ConversionJobs
         {
             Debug.Log("Changing output files timestamp to match original timestamp ...");
 
-            var originalFileCreationTime = System.IO.File.GetCreationTimeUtc(this.InputFilePath);
-            var originalFileLastAccesTime = System.IO.File.GetLastAccessTimeUtc(this.InputFilePath);
-            var originalFileLastWriteTime = System.IO.File.GetLastWriteTimeUtc(this.InputFilePath);
-            Debug.Log($"  original timestamp: {originalFileCreationTime}, {originalFileLastAccesTime}, {originalFileLastWriteTime}");
+            DateTime originalFileCreationTime;
+            DateTime originalFileLastAccesTime;
+            DateTime originalFileLastWriteTime;
+            try
+            {
+                originalFileCreationTime = System.IO.File.GetCreationTimeUtc(this.InputFilePath);
+                originalFileLastAccesTime = System.IO.File.GetLastAccessTimeUtc(this.InputFilePath);
+                originalFileLastWriteTime = System.IO.File.GetLastWriteTimeUtc(this.InputFilePath);
+                Debug.Log($"  original timestamp: {originalFileCreationTime}, {originalFileLastAccesTime}, {originalFileLastWriteTime}");
+            }
+            catch (Exception exception)
+            {
+                // The input file may be unavailable (disconnected network drive for example).
+                Debug.Log($"Can't read the timestamp of '{this.InputFilePath}': {exception}.");
+                return;
+            }
 
             for (int index = 0; index < this.OutputFilePaths.Length; index++)
             {

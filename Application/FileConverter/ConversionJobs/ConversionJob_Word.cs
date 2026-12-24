@@ -70,8 +70,7 @@ namespace FileConverter.ConversionJobs
             {
                 // Generate intermediate file path.
                 string fileName = Path.GetFileNameWithoutExtension(this.InputFilePath);
-                string tempPath = Path.GetTempPath();
-                this.intermediateFilePath = PathHelpers.ReserveUniquePath(tempPath + fileName + ".pdf");
+                this.intermediateFilePath = PathHelpers.ReserveTemporaryPath(fileName + ".pdf");
 
                 ConversionPreset intermediatePreset = new ConversionPreset("Pdf to image", this.ConversionPreset, "pdf");
                 this.pdf2ImageConversionJob = ConversionJobFactory.Create(intermediatePreset, this.intermediateFilePath);
@@ -161,7 +160,8 @@ namespace FileConverter.ConversionJobs
             Debug.Log("Instantiate word application via interop.");
             this.application = new Word.Application
             {
-                Visible = false
+                Visible = false,
+                DisplayAlerts = Word.Enums.WdAlertLevel.wdAlertsNone
             };
         }
 
@@ -173,7 +173,27 @@ namespace FileConverter.ConversionJobs
             }
 
             Diagnostics.Debug.Log("Quit word application via interop.");
-            this.application.Quit();
+            try
+            {
+                // The document is still opened when the conversion failed.
+                this.document?.Close(Word.Enums.WdSaveOptions.wdDoNotSaveChanges);
+            }
+            catch (Exception exception)
+            {
+                Debug.Log($"Can't close word document: {exception}.");
+            }
+
+            try
+            {
+                this.application.Quit(Word.Enums.WdSaveOptions.wdDoNotSaveChanges);
+                this.application.Dispose();
+            }
+            catch (Exception exception)
+            {
+                Debug.Log($"Can't quit word application: {exception}.");
+            }
+
+            this.document = null;
             this.application = null;
         }
 

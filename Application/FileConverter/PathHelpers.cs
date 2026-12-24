@@ -133,6 +133,18 @@ namespace FileConverter
             return path;
         }
 
+        /// <summary>
+        /// Generate a unique path in the temporary folder. It contains the process id because several instances of the
+        /// application can convert files with the same name at the same time.
+        /// </summary>
+        public static string ReserveTemporaryPath(string fileName)
+        {
+            string name = System.IO.Path.GetFileNameWithoutExtension(fileName);
+            string extension = System.IO.Path.GetExtension(fileName);
+            int processId = System.Diagnostics.Process.GetCurrentProcess().Id;
+            return PathHelpers.ReserveUniquePath(System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"{name}-{processId}{extension}"));
+        }
+
         public static bool CreateFolders(string filePath)
         {
             // Create output folders that doesn't already exist.

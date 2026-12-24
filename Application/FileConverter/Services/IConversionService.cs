@@ -17,6 +17,11 @@ namespace FileConverter.Services
 
         void ConvertFilesAsync();
 
+        /// <summary>
+        /// Block the current thread until the end of all the conversions.
+        /// </summary>
+        void WaitForConversions();
+
         void RegisterConversionJob(ConversionJob conversionJob);
     }
 }

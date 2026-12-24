@@ -186,7 +186,8 @@ namespace FileConverter.ConversionJobs
             Diagnostics.Debug.Log("Instantiate excel application via interop.");
             this.application = new Excel.Application
             {
-                Visible = false
+                Visible = false,
+                DisplayAlerts = false
             };
         }
 
@@ -198,14 +199,34 @@ namespace FileConverter.ConversionJobs
             }
 
             Diagnostics.Debug.Log("Quit excel application via interop.");
-            this.application.Quit();
+            try
+            {
+                // The document is still opened when the conversion failed.
+                this.document?.Close(false);
+            }
+            catch (Exception exception)
+            {
+                Debug.Log($"Can't close excel document: {exception}.");
+            }
+
+            try
+            {
+                this.application.Quit();
+                this.application.Dispose();
+            }
+            catch (Exception exception)
+            {
+                Debug.Log($"Can't quit excel application: {exception}.");
+            }
+
+            this.document = null;
             this.application = null;
         }
 
         private string GenerateIntermediateFilePath()
         {
             string fileName = Path.GetFileNameWithoutExtension(this.InputFilePath);
-            return PathHelpers.ReserveUniquePath(Path.GetTempPath() + fileName + ".pdf");
+            return PathHelpers.ReserveTemporaryPath(fileName + ".pdf");
         }
 
         private void ExportToPdf()

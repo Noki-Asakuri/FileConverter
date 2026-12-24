@@ -20,6 +20,7 @@ namespace FileConverter.Services
         private readonly int numberOfConversionThread = 1;
 
         private ISettingsService settingsService;
+        private Thread conversionQueueThread;
 
         public ConversionService(ISettingsService settingsService)
         {
@@ -58,8 +59,13 @@ namespace FileConverter.Services
 
         public void ConvertFilesAsync()
         {
-            Thread fileConvertionThread = Helpers.InstantiateThread("ConversionQueueThread", this.ConvertFiles);
-            fileConvertionThread.Start();
+            this.conversionQueueThread = Helpers.InstantiateThread("ConversionQueueThread", this.ConvertFiles);
+            this.conversionQueueThread.Start();
+        }
+
+        public void WaitForConversions()
+        {
+            this.conversionQueueThread?.Join();
         }
 
         private void ConvertFiles()

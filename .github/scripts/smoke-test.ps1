@@ -45,6 +45,8 @@ $presets = @(
     Preset 'Fail' 'Mp4' 'mp4' 'Delete' @{ EnableFFMPEGCustomCommand = 'True'; FFMPEGCustomCommand = '-c:v doesnotexist' }
     Preset 'Delete' 'Mp3' 'wav' 'Delete' @{}
     Preset 'DeleteSame' 'Mp4' 'mp4' 'Delete' @{}
+    Preset 'VideoToMkv' 'Mkv' 'mov' 'None' @{}
+    Preset 'VideoToMp4' 'Mp4' 'mov' 'None' @{}
     Preset 'LowQuality' 'Mp4' 'mkv' 'None' @{ VideoQuality = '20' }
     Preset 'Quarter' 'Webp' 'jpg' 'None' @{ ImageScale = '0.25'; ImageQuality = '80' }
     Preset 'Archive' 'Gif' 'mp4' 'MoveInArchiveFolder' @{}
@@ -61,7 +63,14 @@ Copy-Item "$dir\short.mp4" "$dir\archive.mp4"
 & "$bin\ffmpeg.exe" -v error -f lavfi -i testsrc=d=1 -frames:v 1 "$dir\image.png"
 Set-Content "$dir\damaged.pdf" 'not a pdf'
 Copy-Item "$dir\movie.mkv" "$dir\encoded.mkv"
-& "$bin\ffmpeg.exe" -v error -f lavfi -i testsrc=s=1001x701 -frames:v 1 "$dir\photo.jpg"
+& "$bin\ffmpeg.exe" -v error -f lavfi -i testsrc=s=1002x701 -frames:v 1 "$dir\photo.jpg"
+# Videos that would be wrong if they were only copied: trimmed, with a part cut in the middle, without presentation time, rotated.
+& "$bin\ffmpeg.exe" -v error -f lavfi -i testsrc=d=11:r=30 -pix_fmt yuv420p "$dir\source.mov"
+& "$bin\ffmpeg.exe" -v error -ss 5.5 -i "$dir\source.mov" -c copy "$dir\trimmed.mov"
+python .github/scripts/cut-video.py "$dir\source.mov" "$dir\cut.mov" 5 5.1
+if ($LASTEXITCODE -ne 0) { throw 'Can not cut the video.' }
+& "$bin\ffmpeg.exe" -v error -i "$dir\source.mov" -c copy -bsf:v h264_mp4toannexb "$dir\unordered.avi"
+& "$bin\ffmpeg.exe" -v error -display_rotation 90 -i "$dir\source.mov" -c copy "$dir\rotated.mov"
 # A video whose end is missing.
 & "$bin\ffmpeg.exe" -v error -i "$dir\long.mp4" -c copy "$dir\truncated.mkv"
 $bytes = [IO.File]::ReadAllBytes("$dir\truncated.mkv")
@@ -102,6 +111,13 @@ $locked = Convert-File 'DeleteSame' 'locked.mp4'
 $closed = Convert-File 'Long' 'closed.mp4'
 $encoded = Convert-File 'LowQuality' 'encoded.mkv'
 $truncated = Convert-File 'ToMp4' 'truncated.mkv'
+$videos = @(
+    @{ Process = Convert-File 'VideoToMkv' 'trimmed.mov'; Output = 'trimmed.mkv'; Frames = 165 }
+    @{ Process = Convert-File 'VideoToMp4' 'cut.mov'; Output = 'cut.mp4'; Frames = 327 }
+    @{ Process = Convert-File 'VideoToMp4' 'unordered.avi'; Output = 'unordered.mp4'; Frames = 330 }
+    @{ Process = Convert-File 'VideoToMkv' 'rotated.mov'; Output = 'rotated.mkv'; Frames = 330; Size = '240x320' }
+    @{ Process = Convert-File 'VideoToMp4' 'source.mov'; Output = 'source.mp4'; Frames = 330; Copied = $true }
+)
 $photo = Convert-File 'Quarter' 'photo.jpg'
 $manyPages = Convert-File 'ToPng' 'pages é.pdf'
 $jobs = foreach ($type in $formats.Keys) { @{ Type = $type; Process = Convert-File "To$type" $formats[$type] } }
@@ -118,7 +134,7 @@ foreach ($job in $jobs) {
     if (-not $job.Process.WaitForExit(30000)) { $errors += "Conversion to $($job.Type) failed." }
     elseif ($job.Process.ExitCode -ne 0) { $errors += "Conversion to $($job.Type) crashed." }
 }
-foreach ($process in $encoded, $truncated, $photo) { if (-not $process.WaitForExit(30000)) { $errors += "This conversion failed: $($process.StartInfo.Arguments)" } }
+foreach ($process in $encoded, $truncated, $photo + $videos.Process) { if (-not $process.WaitForExit(60000)) { $errors += "This conversion failed: $($process.StartInfo.Arguments)" } }
 if (-not $manyPages.WaitForExit(60000)) { $errors += 'Conversion of a document with many pages failed.' }
 if (-not $archive.WaitForExit(10000)) { $errors += 'Conversion to gif with archive failed or is stuck.' }
 if (-not (Get-ChildItem $dir -Recurse -Filter archive.mp4 | Where-Object DirectoryName -ne $dir)) { $errors += 'archive.mp4 was not archived.' }
@@ -131,7 +147,7 @@ if (-not $readonly.WaitForExit(30000)) { $errors += 'The conversion is stuck whe
 if ($locked.HasExited) { $errors += 'The application crashed with a locked file.' }
 if ($damaged.HasExited) { $errors += 'The application crashed with a damaged document.' }
 if ($fail.HasExited) { $errors += 'The conversion that should fail did not.' }
-$long, $wav, $fail, $archive, $damaged, $same, $readonly, $locked, $closed, $manyPages, $encoded, $truncated, $photo + $jobs.Process | Where-Object { -not $_.HasExited } | Stop-Process -Force
+$long, $wav, $fail, $archive, $damaged, $same, $readonly, $locked, $closed, $manyPages, $encoded, $truncated, $photo + $videos.Process + $jobs.Process | Where-Object { -not $_.HasExited } | Stop-Process -Force
 Get-Process ffmpeg -ErrorAction SilentlyContinue | Stop-Process -Force
 $lock.Close()
 
@@ -158,16 +174,27 @@ if ($pages -ne 2) { $errors += "Expected 2 images for document.pdf but found $pa
 # The video is only encoded when it is needed.
 $copied = 'The video has been copied without re-encoding'
 $expectedLogs = @(
-    foreach ($job in $jobs | Where-Object Type -in 'Mp4', 'Mkv') { @{ Process = $job.Process; Text = $copied; Found = $true } }
+    foreach ($video in $videos) { @{ Process = $video.Process; Text = $copied; Found = [bool]$video.Copied } }
+    foreach ($job in $jobs | Where-Object Type -in 'Mp4', 'Mkv') { @{ Process = $job.Process; Text = $copied; Found = $job.Type -eq 'Mp4' } }
     @{ Process = $encoded; Text = $copied; Found = $false }
     @{ Process = $truncated; Text = 'Fail to copy the streams, encode them instead'; Found = $true }
 )
 foreach ($expected in $expectedLogs) {
     $logs = Get-ChildItem "$env:LOCALAPPDATA\FileConverter\Diagnostics-*-$($expected.Process.Id)" | Get-ChildItem -Filter *.log
+    if (-not $logs) { $errors += 'A log is missing.' }
     if ([bool]($logs | Select-String -SimpleMatch $expected.Text -List) -ne $expected.Found) { $errors += "'$($expected.Text)' in the log should be $($expected.Found)." }
 }
+foreach ($video in $videos) {
+    # Compare the presentation times too: they go backwards when they are wrong.
+    $info = & "$bin\ffmpeg.exe" -hide_banner -i "$dir\$($video.Output)" -vf showinfo -fps_mode passthrough -f null - 2>&1 | Out-String
+    $times = @([regex]::Matches($info, 'pts_time:\s*([\d.]+)') | ForEach-Object { [double]$_.Groups[1].Value })
+    $ordered = -not (1..($times.Count - 1) | Where-Object { $times[$_] -le $times[$_ - 1] })
+    if ([Math]::Abs($times.Count - $video.Frames) -gt 3 -or -not $ordered) { $errors += "$($video.Output) has $($times.Count) frames instead of $($video.Frames) (ordered: $ordered)." }
+    if ($video.Size -and $info -notmatch $video.Size) { $errors += "$($video.Output) has not the expected size ($($video.Size))." }
+}
+
 $photoInfo = & "$bin\ffmpeg.exe" -i "$dir\photo.webp" -f null - 2>&1 | Out-String
-if ($photoInfo -notmatch '250x175') { $errors += 'The scaled photo has not the expected size (250x175).' }
+if ($photoInfo -notmatch '251x175') { $errors += 'The scaled photo has not the expected size (251x175).' }
 
 $widths = foreach ($page in 1..22) {
     $image = if ($page -eq 1) { "$dir\pages é.png" } else { "$dir\pages é ($page).png" }

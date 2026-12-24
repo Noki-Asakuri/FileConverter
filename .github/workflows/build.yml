@@ -46,12 +46,12 @@ jobs:
 
       - name: Run real conversions
         shell: pwsh
-        timeout-minutes: 5
+        timeout-minutes: 6
         run: ./.github/scripts/smoke-test.ps1
 
       - name: Upgrade the previous version
         shell: pwsh
-        timeout-minutes: 8
+        timeout-minutes: 12
         run: ./.github/scripts/upgrade-test.ps1
 
       - uses: actions/upload-artifact@v7

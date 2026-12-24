@@ -1,8 +1,12 @@
 # Install the version 2.2, upgrade it, then check the installed files. Run it after smoke-test.ps1, it uses its files and settings.
 $ErrorActionPreference = 'Stop'
 
+function Download($url, $path) { Invoke-WebRequest $url -OutFile $path -MaximumRetryCount 5 -RetryIntervalSec 10 }
+
 $old = "$env:RUNNER_TEMP\FileConverter-2.2.msi"
-Invoke-WebRequest 'https://github.com/Tichau/FileConverter/releases/download/v2.2/FileConverter-2.2-x64-setup.msi' -OutFile $old
+Download 'https://github.com/Tichau/FileConverter/releases/download/v2.2/FileConverter-2.2-x64-setup.msi' $old
+$broken = "$env:RUNNER_TEMP\FileConverter-2.3.msi"
+Download 'https://github.com/Noki-Asakuri/FileConverter/releases/download/v2.3/FileConverter-2.3-x64-setup.msi' $broken
 if ((Get-FileHash $old).Hash -ne '78bb9755b35a94e59a72f299b6b63b5da472deb5c2b03ce016e5fe9f116a3554') { throw 'Unexpected installer for the version 2.2.' }
 $new = (Get-Item 'Installer/bin/x64/Release/*.msi').FullName
 
@@ -10,7 +14,7 @@ function Install($msi) {
     $log = "$msi.log"
     $process = Start-Process msiexec -ArgumentList "/i `"$msi`" /qn /norestart /l*v `"$log`"" -Wait -PassThru
     $skipped = @(Select-String -Path $log -Pattern 'Disallowing installation')
-    if ($skipped) { throw "The installer skips some files: $($skipped[0].Line)" }
+    if ($skipped -and $msi -eq $new) { throw "The installer skips some files: $($skipped[0].Line)" }
     if ($process.ExitCode -notin 0, 3010) { Get-Content $log -Tail 80; throw "The installation of $msi failed: $($process.ExitCode)." }
     Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -eq 'File Converter' }
 }
@@ -85,8 +89,11 @@ if ($products.Count -ne 1) { throw "$($products.Count) versions are installed af
 if ((Get-Content $settings -Raw) -notmatch '<MaximumNumberOfSimultaneousConversions>0<') { throw 'The settings have not been migrated.' }
 
 function Get-Hashes($root) { Get-ChildItem $root -Recurse -File | ForEach-Object { "$($_.FullName.Substring($root.Length)) $((Get-FileHash $_.FullName).Hash)" } }
-$differences = Compare-Object @(Get-Hashes $extracted) @(Get-Hashes $folder)
-if ($differences) { $differences | Format-Table -AutoSize; throw 'The installed files are not the ones of the installer after the upgrade.' }
+function Test-InstalledFiles {
+    $differences = Compare-Object @(Get-Hashes $extracted) @(Get-Hashes $folder)
+    if ($differences) { $differences | Format-Table -AutoSize | Out-Host; throw 'The installed files are not the ones of the installer after the upgrade.' }
+}
+Test-InstalledFiles
 Measure-Conversions $products[0].DisplayVersion "$folder\FileConverter.exe"
 
 # The version 2.2 is stuck with the long videos, so compare with the normal conversion of the new version.
@@ -94,3 +101,13 @@ Measure-Conversion 'new' "$folder\FileConverter.exe" 'Video of 15s, mkv to mp4' 
 (Get-Content $settings -Raw) -replace '<CopyStreamsWhenPossible>true', '<CopyStreamsWhenPossible>false' | Set-Content $settings
 Measure-Conversion 'new-without-copy' "$folder\FileConverter.exe" 'Video of 15s, mkv to mp4' 'ToMp4' "$env:RUNNER_TEMP\film.mkv" 1
 Show-Translation $products[0].DisplayVersion $folder
+
+# The published version 2.3 loses some files when it upgrades the version 2.2: check that the new version repairs it.
+Start-Process msiexec -ArgumentList "/x `"$new`" /qn /norestart" -Wait
+if (Test-Path "$folder\FileConverter.exe") { throw 'The application is still there after the uninstallation.' }
+Install $old | Out-Null
+Install $broken | Out-Null
+if (Test-Path "$folder\Magick.Native-Q16-x64.dll") { throw 'The installation should be broken by the version 2.3.' }
+Install $new | Out-Null
+Test-InstalledFiles
+Write-Host 'A broken installation of the version 2.3 is repaired.'

@@ -18,9 +18,11 @@ namespace FileConverter.ConversionJobs
         private const int MinimumVideoQualityToCopy = 28;
         private const int MinimumAudioBitrateToCopy = 128;
 
-        private static readonly string[] StreamCopyInputExtensions = { ".3gp", ".3gpp", ".avi", ".flv", ".m2ts", ".m4v", ".mkv", ".mov", ".mp4", ".mts", ".ts" };
+        // The avi files don't contain the presentation time of the frames, which is needed to copy them.
+        private static readonly string[] StreamCopyInputExtensions = { ".3gp", ".3gpp", ".flv", ".m2ts", ".m4v", ".mkv", ".mov", ".mp4", ".mts", ".ts" };
 
         private static readonly Regex StreamRegex = new Regex(@"^\s*Stream #0:\d+(?:\[[^\]]*\])?(?:\([^)]*\))?: (Video|Audio): (\w+)(.*)$");
+        private static readonly Regex RotationRegex = new Regex(@"display\s?matrix", RegexOptions.IgnoreCase);
         private static readonly Regex TimeRegex = new Regex(@"time=(\d+):(\d\d):(\d\d)\.(\d\d)");
 
         /// <summary>
@@ -62,8 +64,11 @@ namespace FileConverter.ConversionJobs
                         convertedDuration = new TimeSpan(0, int.Parse(match.Groups[1].Value), int.Parse(match.Groups[2].Value), int.Parse(match.Groups[3].Value), int.Parse(match.Groups[4].Value) * 10);
                         this.Progress = (float)Math.Min(1.0, convertedDuration.TotalSeconds / this.fileDuration.TotalSeconds);
                     }
-                    else if (line.Replace(this.InputFilePath, string.Empty).Replace(this.OutputFilePath, string.Empty).Contains("Error"))
+                    else if (line.Replace(this.InputFilePath, string.Empty).Replace(this.OutputFilePath, string.Empty).Contains("Error") ||
+                        line.Contains("Non-monotonic DTS") ||
+                        line.Contains("Timestamps are unset"))
                     {
+                        // The timestamps are wrong when the parts removed from an edited video are copied too: ffmpeg only prints a warning.
                         error = line;
                     }
                 });
@@ -78,9 +83,21 @@ namespace FileConverter.ConversionJobs
             {
                 error = error ?? $"exit code {exitCode}";
             }
-            else if (convertedDuration < this.fileDuration - TimeSpan.FromSeconds(1))
+            else if (error == null)
             {
-                error = $"the duration of the output is {convertedDuration} instead of {this.fileDuration}";
+                // The duration printed during the copy can be the expected one even if the file is longer.
+                TimeSpan outputDuration = TimeSpan.Zero;
+                this.RunFFMPEG($"-hide_banner -i \"{this.OutputFilePath}\"", line => this.TryParseDuration(line, ref outputDuration));
+                if (Math.Abs((outputDuration - this.fileDuration).TotalSeconds) > 0.5 || (this.fileDuration - convertedDuration).TotalSeconds > 1.0)
+                {
+                    error = $"the duration of the output is {outputDuration} ({convertedDuration} copied) instead of {this.fileDuration}";
+                }
+            }
+
+            if (this.State == ConversionState.Failed)
+            {
+                // Canceled.
+                return true;
             }
 
             if (error == null)
@@ -110,8 +127,14 @@ namespace FileConverter.ConversionJobs
                 return false;
             }
 
+            if (outputType == OutputType.Mkv && (extension.StartsWith(".3g") || extension == ".m4v" || extension == ".mov" || extension == ".mp4"))
+            {
+                // These files can hide some parts of the video (trimmed clips). Mkv doesn't support it: the hidden parts would come back.
+                return false;
+            }
+
             // The only reason to convert a file to its own format is to encode it again.
-            if (extension == ".mkv" ? outputType == OutputType.Mkv : ((extension == ".mp4" || extension == ".m4v") && outputType == OutputType.Mp4))
+            if (extension == (outputType == OutputType.Mkv ? ".mkv" : ".mp4") || extension == ".m4v")
             {
                 return false;
             }
@@ -131,14 +154,17 @@ namespace FileConverter.ConversionJobs
 
             foreach (string line in description)
             {
-                Match match = this.durationRegex.Match(line);
-                if (match.Success)
+                if (this.TryParseDuration(line, ref this.fileDuration))
                 {
-                    this.fileDuration = new TimeSpan(0, int.Parse(match.Groups[1].Value), int.Parse(match.Groups[2].Value), int.Parse(match.Groups[3].Value), int.Parse(match.Groups[4].Value) * 10);
                     continue;
                 }
 
-                match = StreamRegex.Match(line);
+                if (this.ConversionPreset.OutputType == OutputType.Mkv && RotationRegex.IsMatch(line))
+                {
+                    return "a lot of players don't support the rotation of the mkv files";
+                }
+
+                Match match = StreamRegex.Match(line);
                 if (!match.Success)
                 {
                     continue;
@@ -178,6 +204,17 @@ namespace FileConverter.ConversionJobs
 
             encoderArgs = $"-c:v copy {audioArgs}";
             return null;
+        }
+
+        private bool TryParseDuration(string line, ref TimeSpan duration)
+        {
+            Match match = this.durationRegex.Match(line);
+            if (match.Success)
+            {
+                duration = new TimeSpan(0, int.Parse(match.Groups[1].Value), int.Parse(match.Groups[2].Value), int.Parse(match.Groups[3].Value), int.Parse(match.Groups[4].Value) * 10);
+            }
+
+            return match.Success;
         }
 
         private int RunFFMPEG(string arguments, Action<string> onOutput)

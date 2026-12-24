@@ -15,6 +15,8 @@ namespace FileConverter.ConversionJobs
     {
         private const float BaseDpiForPdfConversion = 200f;
         private const int MaximumPdfBatchSize = 4;
+        private const int MaximumPdfBatchSizeForHugeFiles = 24;
+        private const long MaximumPdfCopiedSize = 10L * 1024 * 1024 * 1024;
 
         private static readonly int PdfWorkerCount = Math.Min(4, Environment.ProcessorCount);
         private static readonly SemaphoreSlim PdfWorkers = new SemaphoreSlim(PdfWorkerCount);
@@ -187,8 +189,8 @@ namespace FileConverter.ConversionJobs
             }
 
             MagickImageInfo info = new MagickImageInfo(this.InputFilePath);
-            uint width = (uint)Math.Max(1, Math.Round(info.Width * scaleFactor));
-            uint height = (uint)Math.Max(1, Math.Round(info.Height * scaleFactor));
+            uint width = (uint)Math.Max(1, Math.Floor((info.Width * scaleFactor) + 0.5));
+            uint height = (uint)Math.Max(1, Math.Floor((info.Height * scaleFactor) + 0.5));
             this.scaledSize = new MagickGeometry(width, height) { IgnoreAspectRatio = true };
             readSettings.SetDefine(MagickFormat.Jpeg, "size", $"{width}x{height}");
         }
@@ -220,6 +222,17 @@ namespace FileConverter.ConversionJobs
 
             // Convert small batches of pages in parallel, rather than loading the whole document in memory.
             int batchSize = Math.Max(1, Math.Min(MaximumPdfBatchSize, this.pageCount / PdfWorkerCount));
+            int workerCount = PdfWorkerCount;
+
+            // ImageMagick copies the whole file each time some pages are read: use less but bigger batches when the file is huge.
+            long fileSize = new System.IO.FileInfo(this.InputFilePath).Length;
+            int minimumBatchSize = (int)Math.Min(MaximumPdfBatchSizeForHugeFiles, (fileSize * this.pageCount) / MaximumPdfCopiedSize);
+            if (minimumBatchSize > batchSize)
+            {
+                batchSize = minimumBatchSize;
+                workerCount = Math.Min(2, workerCount);
+            }
+
             int nextPageIndex = 0;
             int convertedPageCount = 0;
             Exception firstException = null;
@@ -271,7 +284,7 @@ namespace FileConverter.ConversionJobs
                 }
             }
 
-            Thread[] threads = new Thread[Math.Min(PdfWorkerCount, (this.pageCount + batchSize - 1) / batchSize)];
+            Thread[] threads = new Thread[Math.Min(workerCount, (this.pageCount + batchSize - 1) / batchSize)];
             for (int index = 0; index < threads.Length; index++)
             {
                 threads[index] = Helpers.InstantiateThread("PdfPagesThread", ConvertBatches);

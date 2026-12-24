@@ -1,12 +1,12 @@
 # Change Log
 
-## Unreleased
+## Version 2.3.1
 
 - New: Faster conversion of pdf and Office documents to images, with less memory used for the long documents.
-- New: Copy the video instead of encoding it again when only the container changes, like mkv to mp4 (inspired by FileConverter++).
+- New: Copy the video instead of encoding it again when only the container changes, like mkv to mp4 (inspired by FileConverter++). The file can be larger; it can be disabled in the settings.
 - New: The number of simultaneous conversions is automatic by default.
 - New: Faster scaling of the jpeg images.
-- Fixes: Files missing after an upgrade from the version 2.2 (images can't be converted, languages).
+- Fixes: Files missing after an upgrade from the version 2.2 (images can't be converted, languages). Installing this version repairs it.
 
 ## Version 2.3
 

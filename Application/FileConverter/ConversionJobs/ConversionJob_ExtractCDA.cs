@@ -40,7 +40,7 @@ namespace FileConverter.ConversionJobs
         {
             base.Cancel();
 
-            this.compressionConversionJob.Cancel();
+            this.compressionConversionJob?.Cancel();
         }
 
         protected override void Initialize()

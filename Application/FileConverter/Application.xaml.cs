@@ -145,6 +145,13 @@ namespace FileConverter
                         Thread.Sleep(1000);
                     }
 
+                    if (!upgradeService.UpgradeVersionDescription.NeedToUpgrade)
+                    {
+                        Debug.Log("The installer download failed, cancel the upgrade.");
+                        Debug.Release();
+                        return;
+                    }
+
                     string installerPath = upgradeService.UpgradeVersionDescription.InstallerPath;
                     if (!System.IO.File.Exists(installerPath))
                     {

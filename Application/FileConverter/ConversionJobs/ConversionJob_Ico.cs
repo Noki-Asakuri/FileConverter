@@ -19,8 +19,8 @@ namespace FileConverter.ConversionJobs
         {
             base.Cancel();
 
-            this.pngConversionJob.Cancel();
-            this.icoConversionJob.Cancel();
+            this.pngConversionJob?.Cancel();
+            this.icoConversionJob?.Cancel();
         }
 
         protected override void Initialize()

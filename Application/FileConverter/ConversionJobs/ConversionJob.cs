@@ -250,6 +250,7 @@ namespace FileConverter.ConversionJobs
                 {
                     this.ConversionFailed(Properties.Resources.ErrorInvalidOutputPath);
                     Debug.Log($"Invalid output path generated: {path} from input: {this.InputFilePath}.");
+                    this.RestoreInputFileName();
                     return;
                 }
 
@@ -270,6 +271,7 @@ namespace FileConverter.ConversionJobs
                 if (!PathHelpers.CreateFolders(path))
                 {
                     this.ConversionFailed(Properties.Resources.ErrorFailToCreateOutputPathFolders);
+                    this.RestoreInputFileName();
                     return;
                 }
 
@@ -282,6 +284,7 @@ namespace FileConverter.ConversionJobs
                 {
                     this.ConversionFailed(Properties.Resources.ErrorFailToGenerateUniqueOutputPath);
                     Debug.Log(exception.Message);
+                    this.RestoreInputFileName();
                     return;
                 }
 
@@ -304,6 +307,7 @@ namespace FileConverter.ConversionJobs
             {
                 this.ConversionFailed(Properties.Resources.ErrorDuringJobInitialization);
                 Debug.Log(exception.ToString());
+                this.RestoreInputFileName();
                 return;
             }
 
@@ -317,6 +321,10 @@ namespace FileConverter.ConversionJobs
             if (this.State != ConversionState.Failed)
             {
                 this.UserState = Properties.Resources.ConversionStateInQueue;
+            }
+            else
+            {
+                this.RestoreInputFileName();
             }
         }
 
@@ -347,6 +355,11 @@ namespace FileConverter.ConversionJobs
             }
 
             this.StateFlags = ConversionFlags.None;
+
+            if (this.State != ConversionState.Failed && !this.AtLeastOneOutputFilesExists())
+            {
+                this.ConversionFailed(Properties.Resources.ErrorCantFindOutputFiles);
+            }
 
             if (this.State == ConversionState.Failed)
             {
@@ -411,6 +424,8 @@ namespace FileConverter.ConversionJobs
                     Debug.Log($"An exception as been thrown: {exception}.");
                 }
             }
+
+            this.RestoreInputFileName();
         }
 
         protected virtual void OnConversionSucceed()
@@ -419,8 +434,16 @@ namespace FileConverter.ConversionJobs
 
             this.ChangeOutputFileTimestampToMatchOriginal();
 
-            // Apply the input post conversion action.
-            switch (this.InputPostConversionAction)
+            // Apply the input post conversion action (never touch the input file when some of the outputs are missing).
+            InputPostConversionAction postConversionAction = this.InputPostConversionAction;
+            if (postConversionAction != InputPostConversionAction.None && !this.AllOutputFilesExists())
+            {
+                Debug.Log("Some output files are missing, the input file is kept.");
+                postConversionAction = InputPostConversionAction.None;
+                this.RestoreInputFileName();
+            }
+
+            switch (postConversionAction)
             {
                 case InputPostConversionAction.None:
                     break;
@@ -473,6 +496,30 @@ namespace FileConverter.ConversionJobs
             if (this.PropertyChanged != null)
             {
                 this.PropertyChanged(this, new PropertyChangedEventArgs(propertyName));
+            }
+        }
+
+        /// <summary>
+        /// Give back its original name to the input file, if it has been renamed to let the output file use this name.
+        /// </summary>
+        private void RestoreInputFileName()
+        {
+            if (this.InputFilePath == this.initialInputPath)
+            {
+                return;
+            }
+
+            try
+            {
+                if (System.IO.File.Exists(this.InputFilePath) && !System.IO.File.Exists(this.initialInputPath))
+                {
+                    System.IO.File.Move(this.InputFilePath, this.initialInputPath);
+                    this.InputFilePath = this.initialInputPath;
+                }
+            }
+            catch (Exception exception)
+            {
+                Debug.Log($"Can't rename '{this.InputFilePath}' to '{this.initialInputPath}': {exception}.");
             }
         }
 

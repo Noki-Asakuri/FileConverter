@@ -233,29 +233,45 @@ namespace FileConverter.Services
             // Source: https://stackoverflow.com/questions/2859790/the-request-was-aborted-could-not-create-ssl-tls-secure-channel#2904963
             ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
 
-            this.webClient.DownloadProgressChanged += this.WebClient_DownloadProgressChanged;
+            // Download from the thread pool: at exit, the application blocks the main thread until the end of the download, so
+            // nothing here should need the main thread to complete.
+            await Task.Run(() => this.DownloadInstallerFile(uri, installerPath));
+        }
 
+        private async Task DownloadInstallerFile(Uri uri, string installerPath)
+        {
             try
             {
-                await this.webClient.DownloadFileTaskAsync(uri, installerPath);
+                // Don't share the web client with the change log download, it doesn't support concurrent operations.
+                using (WebClient installerWebClient = new WebClient())
+                {
+                    installerWebClient.DownloadProgressChanged += this.WebClient_DownloadProgressChanged;
+                    await installerWebClient.DownloadFileTaskAsync(uri, installerPath);
+                }
 
                 this.UpgradeVersionDescription.InstallerDownloadProgress = 100;
-                this.UpgradeVersionDescription.InstallerDownloadInProgress = false;
-                this.UpgradeVersionDescription = null;
             }
             catch (Exception exception)
             {
-                Debug.LogError("Failed to download the new File Converter upgrade. You should try again or download it manually.");
-                Debug.Log(exception.ToString());
                 this.UpgradeVersionDescription.NeedToUpgrade = false;
+                this.UpgradeVersionDescription.InstallerDownloadProgress = 0;
+                Debug.Log(exception.ToString());
+                Debug.LogError("Failed to download the new File Converter upgrade. You should try again or download it manually.");
             }
-
-            this.webClient.DownloadProgressChanged -= this.WebClient_DownloadProgressChanged;
+            finally
+            {
+                this.UpgradeVersionDescription.InstallerDownloadInProgress = false;
+            }
         }
-        
+
         private void WebClient_DownloadProgressChanged(object sender, DownloadProgressChangedEventArgs eventArgs)
         {
-            this.UpgradeVersionDescription.InstallerDownloadProgress = eventArgs.ProgressPercentage;
+            // Events are raised from the thread pool, a late one should not override a more recent progress.
+            if (this.UpgradeVersionDescription.InstallerDownloadInProgress &&
+                eventArgs.ProgressPercentage > this.UpgradeVersionDescription.InstallerDownloadProgress)
+            {
+                this.UpgradeVersionDescription.InstallerDownloadProgress = eventArgs.ProgressPercentage;
+            }
         }
     }
 }

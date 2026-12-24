@@ -12,6 +12,11 @@ namespace FileConverter.ConversionJobs
 
     public class ConversionJob_PowerPoint : ConversionJob_Office
     {
+        // PowerPoint is a single instance application: every job shares the same process, potentially with the user.
+        private static readonly object PowerPointLock = new object();
+        private static int activeApplicationCount = 0;
+        private static bool wasRunningBeforeConversion = false;
+
         private PowerPoint.Presentation document;
         private PowerPoint.Application application;
 
@@ -96,13 +101,16 @@ namespace FileConverter.ConversionJobs
             this.UserState = Properties.Resources.ConversionStateConversion;
 
             Debug.Log("Convert PowerPoint document to pdf.");
-            // Don't use ExportAsFixedFormat: NetOffice calls it through late binding, and PowerPoint then rejects its
-            // optional PrintRange parameter with a "Type mismatch" error.
-            this.document.SaveAs(this.intermediateFilePath, PowerPoint.Enums.PpSaveAsFileType.ppSaveAsPDF);
+            lock (PowerPointLock)
+            {
+                // Don't use ExportAsFixedFormat: NetOffice calls it through late binding, and PowerPoint then rejects its
+                // optional PrintRange parameter with a "Type mismatch" error.
+                this.document.SaveAs(this.intermediateFilePath, PowerPoint.Enums.PpSaveAsFileType.ppSaveAsPDF);
 
-            Debug.Log($"Close PowerPoint document '{this.InputFilePath}'.");
-            this.document.Close();
-            this.document = null;
+                Debug.Log($"Close PowerPoint document '{this.InputFilePath}'.");
+                this.document.Close();
+                this.document = null;
+            }
 
             this.ReleaseOfficeApplicationInstanceIfNeeded();
             
@@ -146,7 +154,16 @@ namespace FileConverter.ConversionJobs
 
             // Initialize PowerPoint application.
             Debug.Log("Instantiate PowerPoint application via interop.");
-            this.application = new PowerPoint.Application();
+            lock (PowerPointLock)
+            {
+                if (activeApplicationCount == 0)
+                {
+                    wasRunningBeforeConversion = System.Diagnostics.Process.GetProcessesByName("POWERPNT").Length > 0;
+                }
+
+                this.application = new PowerPoint.Application();
+                activeApplicationCount++;
+            }
         }
 
         protected override void ReleaseOfficeApplicationInstanceIfNeeded()
@@ -156,9 +173,39 @@ namespace FileConverter.ConversionJobs
                 return;
             }
 
-            Diagnostics.Debug.Log("Quit PowerPoint application via interop.");
-            this.application.Quit();
-            this.application = null;
+            lock (PowerPointLock)
+            {
+                activeApplicationCount--;
+
+                try
+                {
+                    // The document is still opened when the conversion failed.
+                    this.document?.Close();
+                }
+                catch (Exception exception)
+                {
+                    Debug.Log($"Can't close PowerPoint document: {exception}.");
+                }
+
+                try
+                {
+                    // Don't close PowerPoint if it is used by another job or by the user.
+                    if (activeApplicationCount == 0 && !wasRunningBeforeConversion && this.application.Presentations.Count == 0)
+                    {
+                        Debug.Log("Quit PowerPoint application via interop.");
+                        this.application.Quit();
+                    }
+
+                    this.application.Dispose();
+                }
+                catch (Exception exception)
+                {
+                    Debug.Log($"Can't release PowerPoint application: {exception}.");
+                }
+
+                this.document = null;
+                this.application = null;
+            }
         }
 
         private async Task UpdateProgress()
@@ -202,7 +249,10 @@ namespace FileConverter.ConversionJobs
             {
                 Debug.Log($"Load PowerPoint document '{this.InputFilePath}'.");
 
-                this.document = this.application.Presentations.Open(this.InputFilePath, readOnly: NetOffice.OfficeApi.Enums.MsoTriState.msoTrue, untitled: NetOffice.OfficeApi.Enums.MsoTriState.msoFalse, withWindow: NetOffice.OfficeApi.Enums.MsoTriState.msoFalse);
+                lock (PowerPointLock)
+                {
+                    this.document = this.application.Presentations.Open(this.InputFilePath, readOnly: NetOffice.OfficeApi.Enums.MsoTriState.msoTrue, untitled: NetOffice.OfficeApi.Enums.MsoTriState.msoFalse, withWindow: NetOffice.OfficeApi.Enums.MsoTriState.msoFalse);
+                }
             }
 
             return this.document != null;

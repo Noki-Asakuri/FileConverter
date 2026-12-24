@@ -40,6 +40,11 @@ jobs:
           if ($missing) { throw "Missing from Installer/Product.wxs: $($missing -join ', ')" }
           Write-Host "All $($dlls.Count) dlls are accounted for."
 
+      - name: Run real conversions
+        shell: pwsh
+        timeout-minutes: 5
+        run: ./.github/scripts/smoke-test.ps1
+
       - uses: actions/upload-artifact@v4
         with:
           name: FileConverter-setup-unsigned

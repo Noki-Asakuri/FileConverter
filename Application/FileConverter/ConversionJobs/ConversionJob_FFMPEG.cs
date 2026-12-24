@@ -436,6 +436,8 @@ namespace FileConverter.ConversionJobs
             {
                 FFMpegPass currentPass = this.ffmpegArgumentStringByPass[index];
 
+                string lastOutput = string.Empty;
+
                 this.UserState = currentPass.Name;
                 this.ffmpegProcessStartInfo.Arguments = currentPass.Arguments;
 
@@ -446,6 +448,10 @@ namespace FileConverter.ConversionJobs
                 {
                     using (Process exeProcess = Process.Start(this.ffmpegProcessStartInfo))
                     {
+                        // The progress report written on the standard output must be consumed, otherwise ffmpeg blocks when the pipe is full.
+                        exeProcess.OutputDataReceived += (sender, eventArgs) => { };
+                        exeProcess.BeginOutputReadLine();
+
                         using (StreamReader reader = exeProcess.StandardError)
                         {
                             while (!reader.EndOfStream)
@@ -459,17 +465,33 @@ namespace FileConverter.ConversionJobs
 
                                 this.ParseFFMPEGOutput(result);
 
+                                if (!string.IsNullOrWhiteSpace(result))
+                                {
+                                    lastOutput = result;
+                                }
+
                                 Diagnostics.Debug.Log($"ffmpeg output: {result}");
                             }
                         }
 
                         exeProcess.WaitForExit();
+
+                        if (exeProcess.ExitCode != 0 && this.State != ConversionState.Failed)
+                        {
+                            Diagnostics.Debug.Log($"ffmpeg exited with code {exeProcess.ExitCode}.");
+                            this.ConversionFailed(string.IsNullOrEmpty(lastOutput) ? Properties.Resources.ErrorFailedToLaunchFFMPEG : lastOutput);
+                        }
                     }
                 }
                 catch
                 {
                     this.ConversionFailed(Properties.Resources.ErrorFailedToLaunchFFMPEG);
                     throw;
+                }
+
+                if (this.State == ConversionState.Failed)
+                {
+                    break;
                 }
             }
 

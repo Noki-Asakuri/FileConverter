@@ -592,6 +592,9 @@ use maj for uppercase version</value>
   <data name="CopyFilesInClipboardAfterConversion" xml:space="preserve">
     <value>Copy files in clipboard after conversion</value>
   </data>
+  <data name="CopyStreamsWhenPossible" xml:space="preserve">
+    <value>Copy the video without re-encoding when possible (faster)</value>
+  </data>
   <data name="HardwareAccelerationMode" xml:space="preserve">
     <value>Hardware acceleration mode</value>
   </data>

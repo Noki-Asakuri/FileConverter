@@ -209,6 +209,12 @@ namespace FileConverter.ConversionJobs
             private set;
         }
 
+        /// <summary>
+        /// Gets a value indicating whether the conversion already uses all the cores or a heavy application. Running a lot of
+        /// them at the same time would only use more memory.
+        /// </summary>
+        public virtual bool IsHeavy => false;
+
         public virtual bool CanStartConversion(ConversionFlags conversionFlags)
         {
             return (conversionFlags & ConversionFlags.CdDriveExtraction) == 0;

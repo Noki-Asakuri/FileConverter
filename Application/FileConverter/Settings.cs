@@ -13,7 +13,7 @@ namespace FileConverter
     [XmlType]
     public class Settings : ObservableObject, IXmlSerializable
     {
-        public const int Version = 4;
+        public const int Version = 5;
 
         private bool exitApplicationWhenConversionsFinished = false;
         private float durationBetweenEndOfConversionsAndApplicationExit = 3f;
@@ -22,6 +22,7 @@ namespace FileConverter
         private CultureInfo applicationLanguage;
         private int maximumNumberOfSimultaneousConversions;
         private bool copyFilesInClipboardAfterConversion = false;
+        private bool copyStreamsWhenPossible = true;
         private Helpers.HardwareAccelerationMode hardwareAccelerationMode = Helpers.HardwareAccelerationMode.Off;
 
         public ConversionPreset GetPresetFromName(string presetName)
@@ -219,6 +220,21 @@ namespace FileConverter
             set
             {
                 this.copyFilesInClipboardAfterConversion = value;
+                this.OnPropertyChanged();
+            }
+        }
+
+        [XmlElement]
+        public bool CopyStreamsWhenPossible
+        {
+            get
+            {
+                return this.copyStreamsWhenPossible;
+            }
+
+            set
+            {
+                this.copyStreamsWhenPossible = value;
                 this.OnPropertyChanged();
             }
         }

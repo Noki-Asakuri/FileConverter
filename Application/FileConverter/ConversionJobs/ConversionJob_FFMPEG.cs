@@ -56,6 +56,25 @@ namespace FileConverter.ConversionJobs
             }
         }
 
+        public override bool IsHeavy
+        {
+            get
+            {
+                switch (this.ConversionPreset.OutputType)
+                {
+                    case OutputType.Avi:
+                    case OutputType.Mkv:
+                    case OutputType.Mp4:
+                    case OutputType.Ogv:
+                    case OutputType.Webm:
+                        return true;
+
+                    default:
+                        return false;
+                }
+            }
+        }
+
         protected override void Initialize()
         {
             base.Initialize();
@@ -429,6 +448,11 @@ namespace FileConverter.ConversionJobs
             if (this.ConversionPreset == null)
             {
                 throw new Exception("The conversion preset must be valid.");
+            }
+
+            if (this.TryCopyStreams())
+            {
+                return;
             }
 
             for (int index = 0; index < this.ffmpegArgumentStringByPass.Count; index++)

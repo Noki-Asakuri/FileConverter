@@ -1,8 +1,15 @@
 # Change Log
 
-## Version 2.3
+## Unreleased
 
 - New: Faster conversion of pdf and Office documents to images, with less memory used for the long documents.
+- New: Copy the video instead of encoding it again when only the container changes, like mkv to mp4 (inspired by FileConverter++).
+- New: The number of simultaneous conversions is automatic by default.
+- New: Faster scaling of the jpeg images.
+- Fixes: Files missing after an upgrade from the version 2.2 (images can't be converted, languages).
+
+## Version 2.3
+
 - Fixes: Word, Excel and PowerPoint conversions failing because of missing dlls in the installer.
 - Fixes: Converted file lost when several input files have the same output name.
 - Fixes: Conversion getting stuck, or application crash, when the input file is locked or read-only.

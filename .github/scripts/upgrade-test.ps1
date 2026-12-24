@@ -15,17 +15,28 @@ function Install($msi) {
     Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -eq 'File Converter' }
 }
 
-function Measure-Conversion($version, $exe) {
-    $folder = (New-Item -ItemType Directory "$env:RUNNER_TEMP\upgrade-$version").FullName
-    Copy-Item "$env:RUNNER_TEMP\report.pdf" $folder
+function Measure-Conversion($version, $exe, $title, $preset, $files, $outputs) {
+    $folder = (New-Item -ItemType Directory "$env:RUNNER_TEMP\upgrade-$version-$preset").FullName
+    Copy-Item $files $folder
+    $arguments = (Get-ChildItem $folder | ForEach-Object { "`"$($_.FullName)`"" }) -join ' '
     $watch = [Diagnostics.Stopwatch]::StartNew()
-    $process = Start-Process $exe -ArgumentList "--conversion-preset `"ToPng`" `"$folder\report.pdf`"" -PassThru
+    $process = Start-Process $exe -ArgumentList "--conversion-preset `"$preset`" $arguments" -PassThru
     # The application exits by itself only when the conversion succeeds.
-    if (-not $process.WaitForExit(150000)) { $process | Stop-Process -Force; throw "The conversion with the version $version failed." }
-    $images = @(Get-ChildItem $folder -Filter *.png)
-    if ($images.Count -ne 40) { throw "Expected 40 images with the version $version but found $($images.Count)." }
-    Write-Host ('Version {0}: 40 pages to png in {1:n1}s ({2:n1} MB)' -f $version, $watch.Elapsed.TotalSeconds, (($images | Measure-Object Length -Sum).Sum / 1MB))
+    if (-not $process.WaitForExit(150000)) { $process | Stop-Process -Force; throw "$title failed with the version $version." }
+    $results = @(Get-ChildItem $folder -Exclude (Split-Path $files -Leaf))
+    if ($results.Count -ne $outputs) { throw "$title should create $outputs files with the version $version but created $($results.Count)." }
+    Write-Host ('Version {0}: {1} in {2:n1}s ({3:n1} MB)' -f $version, $title, $watch.Elapsed.TotalSeconds, (($results | Measure-Object Length -Sum).Sum / 1MB))
 }
+
+function Measure-Conversions($version, $exe) {
+    Measure-Conversion $version $exe 'Pdf of 40 pages to png' 'ToPng' "$env:RUNNER_TEMP\report.pdf" 40
+    Measure-Conversion $version $exe 'Video of 60s, mkv to mp4' 'ToMp4' "$env:RUNNER_TEMP\film.mkv" 1
+    Measure-Conversion $version $exe '20 photos of 24 MP to webp, scaled to 25%' 'Quarter' @(1..20 | ForEach-Object { "$env:RUNNER_TEMP\photo$_.jpg" }) 20
+}
+
+# Use the default number of simultaneous conversions of the version 2.2.
+$settings = "$env:LOCALAPPDATA\FileConverter\Settings.user.xml"
+(Get-Content $settings -Raw) -replace '<MaximumNumberOfSimultaneousConversions>\d+', '<MaximumNumberOfSimultaneousConversions>2' | Set-Content $settings
 
 $extracted = (Get-ChildItem "$env:RUNNER_TEMP\install" -Recurse -Filter FileConverter.exe).DirectoryName
 Set-Content "$env:RUNNER_TEMP\report.ps" @'
@@ -58,18 +69,24 @@ function Show-Translation($version, $folder) {
     Remove-Item "$folder\language.exe", "$folder\language.exe.config"
 }
 
+& "$extracted\ffmpeg.exe" -v error -f lavfi -i "testsrc2=s=1920x1080:d=60:r=30,noise=alls=12:allf=t" -f lavfi -i sine=d=60 -pix_fmt yuv420p -c:v libx264 -preset ultrafast -c:a aac "$env:RUNNER_TEMP\film.mkv"
+& "$extracted\ffmpeg.exe" -v error -f lavfi -i "testsrc2=s=6000x4000,noise=alls=12" -frames:v 1 -q:v 3 "$env:RUNNER_TEMP\photo1.jpg"
+2..20 | ForEach-Object { Copy-Item "$env:RUNNER_TEMP\photo1.jpg" "$env:RUNNER_TEMP\photo$_.jpg" }
+
 $product = Install $old
 $folder = "$env:ProgramFiles\File Converter"
 $product | Format-List DisplayName, DisplayVersion
-Measure-Conversion $product.DisplayVersion "$folder\FileConverter.exe"
+Measure-Conversions $product.DisplayVersion "$folder\FileConverter.exe"
 Show-Translation $product.DisplayVersion $folder
 
 $products = @(Install $new)
 $products | Format-List DisplayName, DisplayVersion
 if ($products.Count -ne 1) { throw "$($products.Count) versions are installed after the upgrade." }
 
+if ((Get-Content $settings -Raw) -notmatch '<MaximumNumberOfSimultaneousConversions>0<') { throw 'The settings have not been migrated.' }
+
 function Get-Hashes($root) { Get-ChildItem $root -Recurse -File | ForEach-Object { "$($_.FullName.Substring($root.Length)) $((Get-FileHash $_.FullName).Hash)" } }
 $differences = Compare-Object @(Get-Hashes $extracted) @(Get-Hashes $folder)
 if ($differences) { $differences | Format-Table -AutoSize; throw 'The installed files are not the ones of the installer after the upgrade.' }
-Measure-Conversion $products[0].DisplayVersion "$folder\FileConverter.exe"
+Measure-Conversions $products[0].DisplayVersion "$folder\FileConverter.exe"
 Show-Translation $products[0].DisplayVersion $folder

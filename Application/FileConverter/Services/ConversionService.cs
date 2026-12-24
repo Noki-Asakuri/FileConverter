@@ -18,6 +18,7 @@ namespace FileConverter.Services
         private readonly List<ConversionJob> conversionJobs = new List<ConversionJob>();
 
         private readonly int numberOfConversionThread = 1;
+        private readonly int numberOfHeavyConversionThread = 1;
 
         private ISettingsService settingsService;
         private Thread conversionQueueThread;
@@ -37,10 +38,12 @@ namespace FileConverter.Services
             this.numberOfConversionThread = this.settingsService.Settings.MaximumNumberOfSimultaneousConversions;
             Debug.Log($"Maximum number of conversion threads: {this.numberOfConversionThread}");
 
+            this.numberOfHeavyConversionThread = this.numberOfConversionThread;
             if (this.numberOfConversionThread <= 0)
             {
-                this.numberOfConversionThread = System.Math.Max(1, Environment.ProcessorCount / 2);
-                Debug.Log($"The number of processors on this computer is {settingsService.Settings.MaximumNumberOfSimultaneousConversions}. Set the default number of conversion threads to {settingsService.Settings.MaximumNumberOfSimultaneousConversions}");
+                this.numberOfConversionThread = System.Math.Min(16, System.Math.Max(2, Environment.ProcessorCount / 2));
+                this.numberOfHeavyConversionThread = 2;
+                Debug.Log($"The number of processors on this computer is {Environment.ProcessorCount}. Set the number of conversion threads to {this.numberOfConversionThread} ({this.numberOfHeavyConversionThread} for the heavy conversions).");
             }
         }
 
@@ -91,6 +94,8 @@ namespace FileConverter.Services
                 // Compute conversion flags.
                 ConversionFlags conversionFlags = ConversionFlags.None;
                 bool allJobAreFinished = true;
+                bool jobStarted = false;
+                int heavyJobCount = 0;
                 for (int jobIndex = 0; jobIndex < this.conversionJobs.Count; jobIndex++)
                 {
                     ConversionJob conversionJob = this.conversionJobs[jobIndex];
@@ -99,6 +104,7 @@ namespace FileConverter.Services
                     if (conversionJob.State == ConversionState.InProgress)
                     {
                         conversionFlags |= conversionJob.StateFlags;
+                        heavyJobCount += conversionJob.IsHeavy ? 1 : 0;
                     }
                 }
 
@@ -111,7 +117,9 @@ namespace FileConverter.Services
                 for (int jobIndex = 0; jobIndex < this.conversionJobs.Count; jobIndex++)
                 {
                     ConversionJob conversionJob = this.conversionJobs[jobIndex];
-                    if (conversionJob.State == ConversionState.Ready && conversionJob.CanStartConversion(conversionFlags))
+                    if (conversionJob.State == ConversionState.Ready &&
+                        conversionJob.CanStartConversion(conversionFlags) &&
+                        (!conversionJob.IsHeavy || heavyJobCount < this.numberOfHeavyConversionThread))
                     {
                         // Find a thread to execute the job.
                         Thread jobThread = null;
@@ -132,9 +140,11 @@ namespace FileConverter.Services
 
                             while (conversionJob.State == ConversionState.Ready)
                             {
-                                Debug.Log("Wait the launch of the conversion thread before launching any other thread.");
-                                Thread.Sleep(20);
+                                // Wait the launch of the conversion thread before launching any other thread.
+                                Thread.Sleep(1);
                             }
+
+                            jobStarted = true;
                         }
 
                         if (!files.Contains(conversionJob.OutputFilePath))
@@ -146,7 +156,10 @@ namespace FileConverter.Services
                     }
                 }
 
-                Thread.Sleep(50);
+                if (!jobStarted)
+                {
+                    Thread.Sleep(20);
+                }
             }
 
             // Copy the output files to the clipboard

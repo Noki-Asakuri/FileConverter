@@ -20,6 +20,7 @@ namespace FileConverter.ConversionJobs
         private static readonly SemaphoreSlim PdfWorkers = new SemaphoreSlim(PdfWorkerCount);
 
         private bool isInputFilePdf;
+        private MagickGeometry scaledSize;
         private int pageCount;
 
         public ConversionJob_ImageMagick() : base()
@@ -152,6 +153,11 @@ namespace FileConverter.ConversionJobs
                         readSettings.FrameIndex = 0;
                         break;
 
+                    case ".jpg":
+                    case ".jpeg":
+                        this.InitializeJpegScale(readSettings);
+                        break;
+
                     default:
                         break;
                 }
@@ -162,6 +168,29 @@ namespace FileConverter.ConversionJobs
                     this.ConvertImage(image, this.OutputFilePath);
                 }
             }
+        }
+
+        /// <summary>
+        /// A jpeg image can be decoded at a reduced size (1/2, 1/4 or 1/8), a lot faster than decoding all the pixels to scale them down.
+        /// </summary>
+        private void InitializeJpegScale(MagickReadSettings readSettings)
+        {
+            if (!this.ConversionPreset.IsRelevantSetting(ConversionPreset.ConversionSettingKeys.ImageScale))
+            {
+                return;
+            }
+
+            float scaleFactor = this.ConversionPreset.GetSettingsValue<float>(ConversionPreset.ConversionSettingKeys.ImageScale);
+            if (scaleFactor <= 0f || scaleFactor > 0.5f)
+            {
+                return;
+            }
+
+            MagickImageInfo info = new MagickImageInfo(this.InputFilePath);
+            uint width = (uint)Math.Max(1, Math.Round(info.Width * scaleFactor));
+            uint height = (uint)Math.Max(1, Math.Round(info.Height * scaleFactor));
+            this.scaledSize = new MagickGeometry(width, height) { IgnoreAspectRatio = true };
+            readSettings.SetDefine(MagickFormat.Jpeg, "size", $"{width}x{height}");
         }
 
         private void ConvertPdf()
@@ -303,7 +332,14 @@ namespace FileConverter.ConversionJobs
                 {
                     Debug.Log($"Apply scale factor: {scaleFactor * 100}%.");
 
-                    image.Scale(new Percentage(scaleFactor * 100f));
+                    if (this.scaledSize != null)
+                    {
+                        image.Scale(this.scaledSize);
+                    }
+                    else
+                    {
+                        image.Scale(new Percentage(scaleFactor * 100f));
+                    }
                 }
             }
 

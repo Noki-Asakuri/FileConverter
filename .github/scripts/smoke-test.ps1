@@ -45,6 +45,8 @@ $presets = @(
     Preset 'Fail' 'Mp4' 'mp4' 'Delete' @{ EnableFFMPEGCustomCommand = 'True'; FFMPEGCustomCommand = '-c:v doesnotexist' }
     Preset 'Delete' 'Mp3' 'wav' 'Delete' @{}
     Preset 'DeleteSame' 'Mp4' 'mp4' 'Delete' @{}
+    Preset 'LowQuality' 'Mp4' 'mkv' 'None' @{ VideoQuality = '20' }
+    Preset 'Quarter' 'Webp' 'jpg' 'None' @{ ImageScale = '0.25'; ImageQuality = '80' }
     Preset 'Archive' 'Gif' 'mp4' 'MoveInArchiveFolder' @{}
     foreach ($type in $formats.Keys) { Preset "To$type" $type $formats[$type].Split('.')[1] 'None' @{} }
 ) -join ''
@@ -58,6 +60,12 @@ Copy-Item "$dir\short.mp4" "$dir\archive.mp4"
 & "$bin\ffmpeg.exe" -v error -i "$dir\short.mp4" "$dir\movie.mkv"
 & "$bin\ffmpeg.exe" -v error -f lavfi -i testsrc=d=1 -frames:v 1 "$dir\image.png"
 Set-Content "$dir\damaged.pdf" 'not a pdf'
+Copy-Item "$dir\movie.mkv" "$dir\encoded.mkv"
+& "$bin\ffmpeg.exe" -v error -f lavfi -i testsrc=s=1001x701 -frames:v 1 "$dir\photo.jpg"
+# A video whose end is missing.
+& "$bin\ffmpeg.exe" -v error -i "$dir\long.mp4" -c copy "$dir\truncated.mkv"
+$bytes = [IO.File]::ReadAllBytes("$dir\truncated.mkv")
+[IO.File]::WriteAllBytes("$dir\truncated.mkv", $bytes[0..[int]($bytes.Length * 0.6)])
 Copy-Item "$dir\long.mp4" "$dir\closed.mp4"
 Copy-Item "$dir\short.mp4" "$dir\locked.mp4"
 foreach ($file in 'same.wav', 'same.flac', 'readonly.wav') { & "$bin\ffmpeg.exe" -v error -i "$dir\sound.mp3" "$dir\$file" }
@@ -92,6 +100,9 @@ $readonly = Convert-File 'Delete' 'readonly.wav'
 $lock = [IO.File]::Open("$dir\locked.mp4", 'Open', 'Read', 'Read')
 $locked = Convert-File 'DeleteSame' 'locked.mp4'
 $closed = Convert-File 'Long' 'closed.mp4'
+$encoded = Convert-File 'LowQuality' 'encoded.mkv'
+$truncated = Convert-File 'ToMp4' 'truncated.mkv'
+$photo = Convert-File 'Quarter' 'photo.jpg'
 $manyPages = Convert-File 'ToPng' 'pages é.pdf'
 $jobs = foreach ($type in $formats.Keys) { @{ Type = $type; Process = Convert-File "To$type" $formats[$type] } }
 
@@ -107,6 +118,7 @@ foreach ($job in $jobs) {
     if (-not $job.Process.WaitForExit(30000)) { $errors += "Conversion to $($job.Type) failed." }
     elseif ($job.Process.ExitCode -ne 0) { $errors += "Conversion to $($job.Type) crashed." }
 }
+foreach ($process in $encoded, $truncated, $photo) { if (-not $process.WaitForExit(30000)) { $errors += "This conversion failed: $($process.StartInfo.Arguments)" } }
 if (-not $manyPages.WaitForExit(60000)) { $errors += 'Conversion of a document with many pages failed.' }
 if (-not $archive.WaitForExit(10000)) { $errors += 'Conversion to gif with archive failed or is stuck.' }
 if (-not (Get-ChildItem $dir -Recurse -Filter archive.mp4 | Where-Object DirectoryName -ne $dir)) { $errors += 'archive.mp4 was not archived.' }
@@ -119,7 +131,7 @@ if (-not $readonly.WaitForExit(30000)) { $errors += 'The conversion is stuck whe
 if ($locked.HasExited) { $errors += 'The application crashed with a locked file.' }
 if ($damaged.HasExited) { $errors += 'The application crashed with a damaged document.' }
 if ($fail.HasExited) { $errors += 'The conversion that should fail did not.' }
-$long, $wav, $fail, $archive, $damaged, $same, $readonly, $locked, $closed, $manyPages + $jobs.Process | Where-Object { -not $_.HasExited } | Stop-Process -Force
+$long, $wav, $fail, $archive, $damaged, $same, $readonly, $locked, $closed, $manyPages, $encoded, $truncated, $photo + $jobs.Process | Where-Object { -not $_.HasExited } | Stop-Process -Force
 Get-Process ffmpeg -ErrorAction SilentlyContinue | Stop-Process -Force
 $lock.Close()
 
@@ -135,13 +147,27 @@ if ($sameFiles -ne 'same (2).mp3, same.mp3') { $errors += "Expected two mp3 for 
 $lockedFiles = (Get-ChildItem $dir -Filter 'locked*').Name -join ', '
 if ($lockedFiles -ne 'locked.mp4') { $errors += "Expected only locked.mp4 but found: $lockedFiles." }
 
-foreach ($output in 'readonly.wav', 'readonly.mp3', 'long.mkv', 'sound.wav', 'archive.gif', 'sound.aac', 'sound.flac', 'short.mp3', 'sound.ogg', 'short.avi', 'short.mkv',
+foreach ($output in 'encoded.mp4', 'truncated.mp4', 'photo.webp', 'readonly.wav', 'readonly.mp3', 'long.mkv', 'sound.wav', 'archive.gif', 'sound.aac', 'sound.flac', 'short.mp3', 'sound.ogg', 'short.avi', 'short.mkv',
     'movie.mp4', 'short.ogv', 'short.webm', 'short.gif', 'image.avif', 'image.ico', 'image.jpg', 'image.webp', 'image.pdf') {
     if (-not (Test-Path "$dir\$output")) { $errors += "$output is missing." }
 }
 
 $pages = @(Get-ChildItem $dir -Filter 'document*.png').Count
 if ($pages -ne 2) { $errors += "Expected 2 images for document.pdf but found $pages." }
+
+# The video is only encoded when it is needed.
+$copied = 'The video has been copied without re-encoding'
+$expectedLogs = @(
+    foreach ($job in $jobs | Where-Object Type -in 'Mp4', 'Mkv') { @{ Process = $job.Process; Text = $copied; Found = $true } }
+    @{ Process = $encoded; Text = $copied; Found = $false }
+    @{ Process = $truncated; Text = 'Fail to copy the streams, encode them instead'; Found = $true }
+)
+foreach ($expected in $expectedLogs) {
+    $logs = Get-ChildItem "$env:LOCALAPPDATA\FileConverter\Diagnostics-*-$($expected.Process.Id)" | Get-ChildItem -Filter *.log
+    if ([bool]($logs | Select-String -SimpleMatch $expected.Text -List) -ne $expected.Found) { $errors += "'$($expected.Text)' in the log should be $($expected.Found)." }
+}
+$photoInfo = & "$bin\ffmpeg.exe" -i "$dir\photo.webp" -f null - 2>&1 | Out-String
+if ($photoInfo -notmatch '250x175') { $errors += 'The scaled photo has not the expected size (250x175).' }
 
 $widths = foreach ($page in 1..22) {
     $image = if ($page -eq 1) { "$dir\pages é.png" } else { "$dir\pages é ($page).png" }

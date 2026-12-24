@@ -32,6 +32,8 @@ namespace FileConverter.ConversionJobs
 
         protected override ApplicationName Application => ApplicationName.PowerPoint;
 
+        public override bool IsHeavy => true;
+
         protected override bool IsCancelable() => false;
 
         protected override int GetOutputFilesCount()

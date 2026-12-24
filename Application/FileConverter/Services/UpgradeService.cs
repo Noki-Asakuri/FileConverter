@@ -17,11 +17,8 @@ namespace FileConverter.Services
 
     public class UpgradeService : ObservableObject, IUpgradeService
     {
-#if DEBUG
-        private const string BaseURI = "https://raw.githubusercontent.com/Tichau/FileConverter/integration/";
-#else
-        private const string BaseURI = "https://raw.githubusercontent.com/Tichau/FileConverter/master/";
-#endif
+        // The version.xml file of this branch is live: update it only once the release is published.
+        private const string BaseURI = "https://raw.githubusercontent.com/Noki-Asakuri/FileConverter/integration/";
 
         [NotNull]
         private readonly WebClient webClient = new WebClient();

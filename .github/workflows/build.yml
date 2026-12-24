@@ -15,6 +15,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Check that the version is the same everywhere
+        shell: bash
+        run: bash .github/scripts/version.sh
+
       - uses: microsoft/setup-msbuild@v3
 
       # Release builds import this untracked file to sign the installer. An empty project produces an unsigned one.
@@ -50,3 +54,23 @@ jobs:
           name: FileConverter-setup-unsigned
           path: Installer/bin/x64/Release/*.msi
           if-no-files-found: error
+
+  # Changing the version on the integration branch publishes a release, which is then offered to the installed applications.
+  publish:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/integration'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency: publish
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Publish the installer if the version changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --name FileConverter-setup-unsigned --dir "$RUNNER_TEMP/installer"
+          bash .github/scripts/publish.sh "$RUNNER_TEMP"/installer/*.msi

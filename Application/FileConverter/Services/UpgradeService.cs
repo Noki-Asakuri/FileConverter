@@ -17,7 +17,7 @@ namespace FileConverter.Services
 
     public class UpgradeService : ObservableObject, IUpgradeService
     {
-        // The version.xml file of this branch is live: update it only once the release is published.
+        // The version.xml file of this branch is updated by .github/scripts/publish.sh once the release is published.
         private const string BaseURI = "https://raw.githubusercontent.com/Noki-Asakuri/FileConverter/integration/";
 
         [NotNull]

@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Publish the installer given in parameter when the version is newer than the one of version.xml, then update version.xml
+# so that the installed applications offer the upgrade. Can be run again after a failure.
+set -euo pipefail
+installer=$1
+branch=integration
+
+version=$(bash .github/scripts/version.sh)
+short=${version%.0}
+tag=v$short
+
+commit=$(git rev-parse HEAD)
+git fetch -q origin "$branch"
+git checkout -q -B "$branch" FETCH_HEAD
+
+published=$(sed -nE 's/.*<Latest Major="([0-9]+)" Minor="([0-9]+)" Patch="([0-9]+)".*/\1.\2.\3/p' version.xml)
+[ -n "$published" ] || { echo "Can't read the version of version.xml." >&2; exit 1; }
+if [ "$(printf '%s\n' "$published" "$version" | sort -V | tail -1)" = "$published" ]; then
+    echo "Nothing to publish: the version is $version and $published is already published."
+    exit 0
+fi
+
+name=FileConverter-$short-x64-setup.msi
+if gh release view "$tag" > /dev/null 2>&1; then
+    echo "The release $tag already exists."
+else
+    work=$(mktemp -d)
+    cp "$installer" "$work/$name"
+    git show "$commit:CHANGELOG.md" | tr -d '\r' |
+        awk -v title="## Version $short" '/^## /{ found = ($0 == title); next } found' > "$work/notes.md"
+    gh release create "$tag" "$work/$name" --target "$commit" --title "File Converter $short" --notes-file "$work/notes.md"
+fi
+
+# Last step: the installed applications read this file directly.
+IFS=. read -r major minor patch <<< "$version"
+cat > version.xml <<XML
+<Version>
+    <Latest Major="$major" Minor="$minor" Patch="$patch"/>
+    <URL>https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$name</URL>
+</Version>
+XML
+git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+    commit -qm "Publish version $short" version.xml
+git push -q origin "$branch"
+echo "Version $short is published."

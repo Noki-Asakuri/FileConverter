@@ -2,6 +2,7 @@ name: Build
 
 on:
   push:
+    branches: [integration]
   pull_request:
   workflow_dispatch:
 
@@ -12,22 +13,39 @@ jobs:
   build:
     runs-on: windows-2022
     timeout-minutes: 30
+    # On the job rather than the workflow: a release waiting for its approval must not block the next builds.
+    concurrency:
+      group: build-${{ github.ref }}
+      cancel-in-progress: ${{ github.ref != 'refs/heads/integration' }}
+    outputs:
+      new-version: ${{ steps.version.outputs.new }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Check that the version is the same everywhere
+        id: version
         shell: bash
-        run: bash .github/scripts/version.sh
+        run: |
+          version=$(bash .github/scripts/version.sh)
+          IFS=. read -r major minor patch <<< "$version"
+          if grep -qF "<Latest Major=\"$major\" Minor=\"$minor\" Patch=\"$patch\"" version.xml; then new=false; else new=true; fi
+          echo "Version $version, not published yet: $new"
+          echo "new=$new" >> "$GITHUB_OUTPUT"
 
-      - uses: microsoft/setup-msbuild@v3
+      - uses: microsoft/setup-msbuild@30375c66a4eea26614e0d39710365f22f8b0af57 # v3
 
       # Release builds import this untracked file to sign the installer. An empty project produces an unsigned one.
       - name: Disable installer signing
         shell: pwsh
         run: Set-Content Installer/Installer.sign '<Project />'
 
+      # Compressing the installer is the slowest part of the build: only do it for the installers that can be published.
       - name: Build
-        run: msbuild FileConverter.sln -restore -m -p:Configuration=Release -p:Platform=x64 -verbosity:minimal
+        run: >-
+          msbuild FileConverter.sln -restore -m -p:Configuration=Release -p:Platform=x64 -verbosity:minimal
+          -p:DefaultCompressionLevel=${{ github.ref == 'refs/heads/integration' && 'medium' || 'none' }}
 
       # Product.wxs lists the files to install by hand, so a new dependency is easily forgotten.
       - name: Check that the installer contains every dll
@@ -49,7 +67,7 @@ jobs:
         timeout-minutes: 5
         run: ./.github/scripts/smoke-test.ps1
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: FileConverter-setup-unsigned
           path: Installer/bin/x64/Release/*.msi
@@ -58,15 +76,17 @@ jobs:
   # Changing the version on the integration branch publishes a release, which is then offered to the installed applications.
   publish:
     needs: build
-    if: github.event_name == 'push' && github.ref == 'refs/heads/integration'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/integration' && needs.build.outputs.new-version == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # Add required reviewers to this environment in the settings of the repository to approve each release.
+    environment: release
     concurrency: publish
     permissions:
       actions: read
       contents: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Publish the installer if the version changed
         env:

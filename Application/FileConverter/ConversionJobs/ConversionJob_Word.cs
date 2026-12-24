@@ -158,11 +158,10 @@ namespace FileConverter.ConversionJobs
 
             // Initialize word application.
             Debug.Log("Instantiate word application via interop.");
-            this.application = new Word.Application
-            {
-                Visible = false,
-                DisplayAlerts = Word.Enums.WdAlertLevel.wdAlertsNone
-            };
+            // Keep the application first, to be able to quit it if one of the settings is refused.
+            this.application = new Word.Application();
+            this.application.Visible = false;
+            this.application.DisplayAlerts = Word.Enums.WdAlertLevel.wdAlertsNone;
         }
 
         protected override void ReleaseOfficeApplicationInstanceIfNeeded()

@@ -184,11 +184,10 @@ namespace FileConverter.ConversionJobs
 
             // Initialize excel application.
             Diagnostics.Debug.Log("Instantiate excel application via interop.");
-            this.application = new Excel.Application
-            {
-                Visible = false,
-                DisplayAlerts = false
-            };
+            // Keep the application first, to be able to quit it if one of the settings is refused.
+            this.application = new Excel.Application();
+            this.application.Visible = false;
+            this.application.DisplayAlerts = false;
         }
 
         protected override void ReleaseOfficeApplicationInstanceIfNeeded()

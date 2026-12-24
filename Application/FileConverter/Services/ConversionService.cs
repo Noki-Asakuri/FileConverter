@@ -21,6 +21,7 @@ namespace FileConverter.Services
 
         private ISettingsService settingsService;
         private Thread conversionQueueThread;
+        private Thread[] jobThreads = new Thread[0];
 
         public ConversionService(ISettingsService settingsService)
         {
@@ -66,6 +67,12 @@ namespace FileConverter.Services
         public void WaitForConversions()
         {
             this.conversionQueueThread?.Join();
+
+            // A canceled or failed job is finished for the queue, but its thread can still be running.
+            foreach (Thread jobThread in this.jobThreads)
+            {
+                jobThread?.Join();
+            }
         }
 
         private void ConvertFiles()
@@ -78,7 +85,7 @@ namespace FileConverter.Services
 
             System.Collections.Specialized.StringCollection files = new System.Collections.Specialized.StringCollection();
             // Convert!
-            Thread[] jobThreads = new Thread[this.numberOfConversionThread];
+            this.jobThreads = new Thread[this.numberOfConversionThread];
             while (true)
             {
                 // Compute conversion flags.
@@ -108,13 +115,13 @@ namespace FileConverter.Services
                     {
                         // Find a thread to execute the job.
                         Thread jobThread = null;
-                        for (int threadIndex = 0; threadIndex < jobThreads.Length; threadIndex++)
+                        for (int threadIndex = 0; threadIndex < this.jobThreads.Length; threadIndex++)
                         {
-                            Thread thread = jobThreads[threadIndex];
+                            Thread thread = this.jobThreads[threadIndex];
                             if (thread == null || !thread.IsAlive)
                             {
                                 jobThread = Helpers.InstantiateThread(conversionJob.GetType().Name, this.ExecuteConversionJob);
-                                jobThreads[threadIndex] = jobThread;
+                                this.jobThreads[threadIndex] = jobThread;
                                 break;
                             }
                         }

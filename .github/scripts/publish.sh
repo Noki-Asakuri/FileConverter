@@ -21,22 +21,32 @@ if [ "$(printf '%s\n' "$published" "$version" | sort -V | tail -1)" = "$publishe
 fi
 
 name=FileConverter-$short-x64-setup.msi
-if gh release view "$tag" > /dev/null 2>&1; then
-    echo "The release $tag already exists."
+work=$(mktemp -d)
+cp "$installer" "$work/$name"
+if state=$(gh release view "$tag" --json isDraft,assets --jq "\"\(.isDraft) \([.assets[] | select(.name == \"$name\")] | length)\""); then
+    echo "The release $tag already exists (draft, installers: $state)."
+    if [ "$state" != "false 1" ]; then
+        # A previous run has been interrupted, and the installer may be only partially uploaded.
+        gh release upload "$tag" "$work/$name" --clobber
+        gh release edit "$tag" --draft=false --target "$commit"
+    fi
 else
-    work=$(mktemp -d)
-    cp "$installer" "$work/$name"
     git show "$commit:CHANGELOG.md" | tr -d '\r' |
         awk -v title="## Version $short" '/^## /{ found = ($0 == title); next } found' > "$work/notes.md"
     gh release create "$tag" "$work/$name" --target "$commit" --title "File Converter $short" --notes-file "$work/notes.md"
 fi
+
+# Never offer an installer that can't be downloaded.
+url=https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$name
+curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 -o "$work/downloaded.msi" "$url"
+[ -s "$work/downloaded.msi" ] || { echo "$url is empty." >&2; exit 1; }
 
 # Last step: the installed applications read this file directly.
 IFS=. read -r major minor patch <<< "$version"
 cat > version.xml <<XML
 <Version>
     <Latest Major="$major" Minor="$minor" Patch="$patch"/>
-    <URL>https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$name</URL>
+    <URL>$url</URL>
 </Version>
 XML
 git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \

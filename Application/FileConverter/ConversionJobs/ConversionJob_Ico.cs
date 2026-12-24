@@ -45,7 +45,9 @@ namespace FileConverter.ConversionJobs
             this.pngConversionJob.PrepareConversion(this.intermediateFilePath);
 
             // Convert png file into ico.
-            this.icoConversionJob = new ConversionJob_FFMPEG(this.ConversionPreset, this.intermediateFilePath);
+            // The input file is managed by this job, so the sub job should not archive or delete it (the copy has no post conversion action).
+            ConversionPreset subJobPreset = new ConversionPreset(this.ConversionPreset.ShortName, this.ConversionPreset);
+            this.icoConversionJob = new ConversionJob_FFMPEG(subJobPreset, this.intermediateFilePath);
             this.icoConversionJob.PrepareConversion(this.OutputFilePath);
         }
 

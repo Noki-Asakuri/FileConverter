@@ -72,14 +72,14 @@ Thanks to all the contributors of File Converter project.
 
 File converter uses the following middlewares:
 
-**ffmpeg** (v8.0.1) as file conversion software.
+**ffmpeg** (v9.0.1) as file conversion software.
 Thanks to ffmpeg devs for this awesome open source file conversion tool. [Web site link](https://ffmpeg.org)
 
-**ImageMagick** (v14.10) as image edition and conversion software.
+**ImageMagick** (Magick.NET v15.1) as image edition and conversion software.
 Thanks to image magick devs for this awesome open source image edition software suite.  [Web site link](http://imagemagick.net)
 And thanks to dlemstra for the C# wrapper of this software. [Github link](https://github.com/ImageMagick/ImageMagick)
 
-**Ghostscript** (10.02.1) as pdf edition software.
+**Ghostscript** (10.08.1) as pdf edition software.
 Thanks to ghostscript devs. [Download link](https://www.ghostscript.com/download/gsdnld.html)
 
 **SharpShell** to easily create windows context menu extensions.

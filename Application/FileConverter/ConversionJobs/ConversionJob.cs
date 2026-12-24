@@ -232,7 +232,20 @@ namespace FileConverter.ConversionJobs
             this.OutputFilePaths = outputFilePaths;
             if (this.OutputFilePaths.Length == 0)
             {
-                int outputFilesCount = this.GetOutputFilesCount();
+                int outputFilesCount;
+                try
+                {
+                    outputFilesCount = this.GetOutputFilesCount();
+                }
+                catch (Exception exception)
+                {
+                    // The input file can't be read.
+                    Debug.Log(exception.ToString());
+                    this.ConversionFailed(Properties.Resources.ErrorDuringJobInitialization);
+                    this.OnConversionFailed();
+                    return;
+                }
+
                 this.OutputFilePaths = new string[outputFilesCount];
             }
 

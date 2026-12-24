@@ -9,9 +9,12 @@
 - Fixes: Long audio and video conversions getting stuck.
 - Fixes: Input file deleted, archived or left with a `_TEMP` name when the conversion failed.
 - Fixes: Crash when canceling a conversion to gif.
+- Fixes: Conversions to gif getting stuck when the input file is archived.
+- Fixes: Crash when converting a damaged document to image.
 - Fixes: 8-bit wav conversions always failing.
 - Fixes: Crash when starting several conversions within the same second.
 - Fixes: Automatic upgrade not launching the installer, or freezing when exiting during the download.
+- Tech: Update ffmpeg to v9.0.1, Ghostscript to 10.08.1, Magick.NET to v15.1 and other libraries.
 
 ## Version 2.2
 

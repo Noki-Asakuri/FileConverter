@@ -191,7 +191,8 @@ if ($locked.HasExited) { $errors += 'The application crashed with a locked file.
 if ($damaged.HasExited) { $errors += 'The application crashed with a damaged document.' }
 if ($fail.HasExited) { $errors += 'The conversion that should fail did not.' }
 Show-Step 'queue'
-$long, $wav, $fail, $archive, $damaged, $same, $readonly, $locked, $closed, $manyPages, $encoded, $truncated, $photo, $stuck + $videos.Process + $jobs.Process | Where-Object { -not $_.HasExited } | Stop-Process -Force
+$long, $wav, $fail, $archive, $damaged, $same, $readonly, $locked, $closed, $manyPages, $encoded, $truncated, $photo, $stuck + $videos.Process + $jobs.Process | Where-Object { -not $_.HasExited } |
+    Stop-Process -Force -PassThru | ForEach-Object { $_.WaitForExit() } # Their logs can only be read once they are closed.
 Get-Process ffmpeg -ErrorAction SilentlyContinue | Stop-Process -Force
 $lock.Close()
 

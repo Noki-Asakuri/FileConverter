@@ -155,8 +155,10 @@ namespace FileConverter.Services
                     this.MigrateSettingsToCurrentVersion(userSettings);
 
                     Debug.Log($"File converter settings has been imported from version {userSettings.SerializationVersion} to version {Settings.Version}.");
+
+                    // Don't save the file now: several instances of the application can be started at the same time. It is saved by the
+                    // installer or when the settings are modified.
                     userSettings.SerializationVersion = Settings.Version;
-                    this.Save(userSettings);
                 }
             }
             else

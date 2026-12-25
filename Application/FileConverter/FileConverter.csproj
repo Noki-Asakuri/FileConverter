@@ -112,10 +112,13 @@
       <DependentUpon>EncodingQualitySliderControl.xaml</DependentUpon>
     </Compile>
     <Compile Include="ConversionJobs\ConversionFlags.cs" />
+    <Compile Include="ConversionJobs\ConversionJobCategory.cs" />
+    <Compile Include="ConversionJobs\EditListReader.cs" />
     <Compile Include="ConversionJobs\ConversionJob_Office.cs" />
     <Compile Include="ConversionJobs\ConversionJob_PowerPoint.cs" />
     <Compile Include="ConversionJobs\ConversionJob_ExtractCDA.cs" />
     <Compile Include="ConversionJobs\ConversionJobFactory.cs" />
+    <Compile Include="ConversionJobs\ConversionJob_FFMPEG.StreamCopy.cs" />
     <Compile Include="ConversionJobs\ConversionJob_FFMPEG.Converters.cs" />
     <Compile Include="ConversionJobs\ConversionJob_FFMPEG.cs" />
     <Compile Include="ConversionJobs\ConversionJob_Gif.cs" />

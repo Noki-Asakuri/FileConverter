@@ -370,6 +370,7 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
                     <Label Grid.Row="0" Grid.Column="0" Content="{x:Static project:Resources.Language}" HorizontalAlignment="Right" Margin="0,0,5,0"/>
@@ -383,8 +384,22 @@
                     </ComboBox>
 
                     <Label Grid.Row="1" Grid.Column="0" Content="{x:Static project:Resources.MaximumNumberOfSimultaneousConversions}" HorizontalAlignment="Right" Margin="0,0,5,0"/>
-                    <Slider Grid.Row="1" Grid.Column="1" Minimum="1" Maximum="16" SmallChange="1" TickPlacement="BottomRight" Margin="0,5,0,5"
-                            Value="{Binding Settings.MaximumNumberOfSimultaneousConversions, Mode=TwoWay}" AutoToolTipPlacement="TopLeft" />
+                    <DockPanel Grid.Row="1" Grid.Column="1" Margin="0,5,0,5">
+                        <Label DockPanel.Dock="Right" Width="50">
+                            <Label.Style>
+                                <Style TargetType="Label">
+                                    <Setter Property="Content" Value="{Binding Settings.MaximumNumberOfSimultaneousConversions}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Settings.MaximumNumberOfSimultaneousConversions}" Value="0">
+                                            <Setter Property="Content" Value="Auto"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Label.Style>
+                        </Label>
+                        <Slider Minimum="0" Maximum="16" SmallChange="1" TickFrequency="1" IsSnapToTickEnabled="True" TickPlacement="BottomRight"
+                                Value="{Binding Settings.MaximumNumberOfSimultaneousConversions, Mode=TwoWay}" />
+                    </DockPanel>
 
                     <Label Grid.Row="2" Grid.Column="0" Content="{x:Static project:Resources.AutomaticallyExitWhenAllConversionsFinished}" HorizontalAlignment="Right" Margin="0,0,5,0"/>
                     <CheckBox Grid.Row="2" Grid.Column="1" x:Name="QuitAtEndCheckBox" IsChecked="{Binding Settings.ExitApplicationWhenConversionsFinished, Mode=TwoWay}"  Margin="0,5,0,5" />
@@ -400,6 +415,9 @@
 
                     <Label Grid.Row="5" Grid.Column="0" Content="{x:Static project:Resources.CopyFilesInClipboardAfterConversion}" HorizontalAlignment="Right" Margin="0,0,5,0"/>
                     <CheckBox Grid.Row="5" Grid.Column="1" x:Name="CopyFilesInClipboardAfterConversionCheckBox" IsChecked="{Binding Settings.CopyFilesInClipboardAfterConversion, Mode=TwoWay}"  Margin="0,5,0,5" />
+
+                    <Label Grid.Row="7" Grid.Column="0" Content="{x:Static project:Resources.CopyStreamsWhenPossible}" HorizontalAlignment="Right" Margin="0,0,5,0"/>
+                    <CheckBox Grid.Row="7" Grid.Column="1" IsChecked="{Binding Settings.CopyStreamsWhenPossible, Mode=TwoWay}" Margin="0,5,0,5" />
 
                     <Label Grid.Row="6" Grid.Column="0" Content="{x:Static project:Resources.HardwareAccelerationMode}" HorizontalAlignment="Right" Margin="0,0,5,0"/>
                     <ComboBox Grid.Row="6" Grid.Column="1" ItemsSource="{Binding HardwareAccelerationModes, Mode=OneTime}" Margin="0,0,0,1"

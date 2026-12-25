@@ -16,6 +16,8 @@ namespace FileConverter.ConversionJobs
         {
         }
 
+        public override ConversionJobCategory Category => ConversionJobCategory.Image;
+
         public override void Cancel()
         {
             base.Cancel();

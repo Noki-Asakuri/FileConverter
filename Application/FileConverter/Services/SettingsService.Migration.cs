@@ -11,6 +11,12 @@ namespace FileConverter.Services
         {
             int settingsVersion = settings.SerializationVersion;
 
+            if (settingsVersion <= 4 && settings.MaximumNumberOfSimultaneousConversions == 2)
+            {
+                // The previous default value, written in every settings file: replace it by the automatic mode.
+                settings.MaximumNumberOfSimultaneousConversions = 0;
+            }
+
             // Migrate conversion settings.
             if (settings.ConversionPresets != null)
             {

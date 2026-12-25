@@ -28,6 +28,8 @@ namespace FileConverter.ConversionJobs
 
         protected override ApplicationName Application => ApplicationName.Word;
 
+        public override ConversionJobCategory Category => ConversionJobCategory.Heavy;
+
         protected override bool IsCancelable() => false;
 
         protected override int GetOutputFilesCount()

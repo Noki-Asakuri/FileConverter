@@ -209,6 +209,11 @@ namespace FileConverter.ConversionJobs
             private set;
         }
 
+        /// <summary>
+        /// Gets the category of the conversion, used to limit the number of simultaneous conversions.
+        /// </summary>
+        public virtual ConversionJobCategory Category => ConversionJobCategory.Default;
+
         public virtual bool CanStartConversion(ConversionFlags conversionFlags)
         {
             return (conversionFlags & ConversionFlags.CdDriveExtraction) == 0;

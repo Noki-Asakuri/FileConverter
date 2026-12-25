@@ -331,6 +331,15 @@ namespace FileConverter.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Copy the video without re-encoding when possible (faster).
+        /// </summary>
+        public static string CopyStreamsWhenPossible {
+            get {
+                return ResourceManager.GetString("CopyStreamsWhenPossible", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to New folder.
         /// </summary>
         public static string CreateANewFolder {

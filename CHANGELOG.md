@@ -1,5 +1,12 @@
 # Change Log
 
+## Version 2.4
+
+- New: Dark mode. The theme follows Windows by default, and can be changed in the settings.
+- New: Modernized interface, with support for the high contrast themes of Windows.
+- New: Show the progress of each conversion: number of pages for the pdf documents, duration for the audio and video files, and current step when there are several ones.
+- Fixes: Images and copied videos displayed as "In queue" during their conversion.
+
 ## Version 2.3.1
 
 - New: Faster conversion of pdf and Office documents to images, with less memory used for the long documents.

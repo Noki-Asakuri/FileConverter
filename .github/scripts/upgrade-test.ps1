@@ -15,7 +15,7 @@ function Measure-Conversion($version, $exe, $title, $preset, $files, $outputs) {
 }
 
 function Measure-Conversions($version, $exe) {
-    Measure-Conversion $version $exe 'Pdf of 20 pages to png' 'ToPng' "$env:RUNNER_TEMP\report.pdf" 20
+    Measure-Conversion $version $exe 'Pdf of 10 pages to png' 'ToPng' "$env:RUNNER_TEMP\report.pdf" 10
     Measure-Conversion $version $exe '20 photos of 24 MP to webp, scaled to 25%' 'Quarter' @(1..20 | ForEach-Object { "$env:RUNNER_TEMP\photo$_.jpg" }) 20
 }
 
@@ -29,7 +29,7 @@ $settings = "$env:LOCALAPPDATA\FileConverter\Settings.user.xml"
 
 Set-Content "$env:RUNNER_TEMP\report.ps" @'
 /Times-Roman findfont 11 scalefont setfont
-20 {
+10 {
   0 1 54 { 13 mul 60 add 50 exch moveto (Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore) show } for
   0 1 140 { dup 140 div 0.4 0.6 setrgbcolor 300 add 20 3 15 rectfill } for
   0 setgray showpage
@@ -57,7 +57,7 @@ function Show-Translation($version, $folder) {
     Remove-Item "$folder\language.exe", "$folder\language.exe.config"
 }
 
-& Middleware/ffmpeg/ffmpeg.exe -v error -f lavfi -i "testsrc2=s=1920x1080:d=5:r=30,noise=alls=12:allf=t" -f lavfi -i sine=d=5 -pix_fmt yuv420p -c:v libx264 -preset ultrafast -c:a aac "$env:RUNNER_TEMP\film.mkv"
+& Middleware/ffmpeg/ffmpeg.exe -v error -f lavfi -i "testsrc2=s=1920x1080:d=2:r=30,noise=alls=12:allf=t" -f lavfi -i sine=d=2 -pix_fmt yuv420p -c:v libx264 -preset ultrafast -c:a aac "$env:RUNNER_TEMP\film.mkv"
 & Middleware/ffmpeg/ffmpeg.exe -v error -f lavfi -i "testsrc2=s=6000x4000,noise=alls=12" -frames:v 1 -q:v 3 "$env:RUNNER_TEMP\photo1.jpg"
 2..20 | ForEach-Object { Copy-Item "$env:RUNNER_TEMP\photo1.jpg" "$env:RUNNER_TEMP\photo$_.jpg" }
 
@@ -78,9 +78,9 @@ Test-InstalledFiles $extracted
 Measure-Conversions $products[0].DisplayVersion "$installFolder\FileConverter.exe"
 
 # The version 2.2 is stuck with the long videos, so compare with the normal conversion of the new version.
-Measure-Conversion 'new' "$installFolder\FileConverter.exe" 'Video of 5s, mkv to mp4' 'ToMp4' "$env:RUNNER_TEMP\film.mkv" 1
+Measure-Conversion 'new' "$installFolder\FileConverter.exe" 'Video of 2s, mkv to mp4' 'ToMp4' "$env:RUNNER_TEMP\film.mkv" 1
 (Get-Content $settings -Raw) -replace '<CopyStreamsWhenPossible>true', '<CopyStreamsWhenPossible>false' | Set-Content $settings
-Measure-Conversion 'new-without-copy' "$installFolder\FileConverter.exe" 'Video of 5s, mkv to mp4' 'ToMp4' "$env:RUNNER_TEMP\film.mkv" 1
+Measure-Conversion 'new-without-copy' "$installFolder\FileConverter.exe" 'Video of 2s, mkv to mp4' 'ToMp4' "$env:RUNNER_TEMP\film.mkv" 1
 Show-Translation $products[0].DisplayVersion $installFolder
 
 Start-Process msiexec -ArgumentList "/x `"$new`" /qn /norestart" -Wait

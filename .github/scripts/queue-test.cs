@@ -71,7 +71,7 @@ class Program
         // The limited conversions are first: they should not prevent the other ones from starting.
         for (int category = 2; category >= 0; category--)
         {
-            for (int index = 0; index < (category == 2 ? 4 : total + 2); index++)
+            for (int index = 0; index < (category == 2 ? 4 : Math.Min(18, total * 2 + 2)); index++)
             {
                 string path = Path.Combine(folder, setting + "-" + processors + "-" + category + "-" + index + ".jpg");
                 File.WriteAllText(path, "test");

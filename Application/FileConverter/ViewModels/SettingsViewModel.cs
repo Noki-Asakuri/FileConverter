@@ -1,4 +1,4 @@
-// <copyright file="SettingsViewModel.cs" company="AAllard">License: http://www.gnu.org/licenses/gpl.html GPL version 3.</copyright>
+﻿// <copyright file="SettingsViewModel.cs" company="AAllard">License: http://www.gnu.org/licenses/gpl.html GPL version 3.</copyright>
 
 namespace FileConverter.ViewModels
 {
@@ -218,10 +218,29 @@ namespace FileConverter.ViewModels
 
             set
             {
+                if (this.settings != null)
+                {
+                    this.settings.PropertyChanged -= this.SettingsPropertyChanged;
+                }
+
                 this.settings = value;
+
+                if (this.settings != null)
+                {
+                    this.settings.PropertyChanged += this.SettingsPropertyChanged;
+                    ThemeManager.Theme = this.settings.Theme;
+                }
+
                 this.OnPropertyChanged();
             }
         }
+
+        public ApplicationTheme[] Themes => new[]
+                                                {
+                                                    ApplicationTheme.System,
+                                                    ApplicationTheme.Light,
+                                                    ApplicationTheme.Dark,
+                                                };
 
         public CultureInfo[] SupportedCultures
         {
@@ -380,6 +399,15 @@ namespace FileConverter.ViewModels
             this.saveCommand.NotifyCanExecuteChanged();
         }
 
+        private void SettingsPropertyChanged(object sender, PropertyChangedEventArgs eventArgs)
+        {
+            if (eventArgs.PropertyName == nameof(this.Settings.Theme))
+            {
+                // Show the result immediately. The previous theme is restored if the settings are not saved.
+                ThemeManager.Theme = this.settings.Theme;
+            }
+        }
+
         private void DownloadChangeLogAction()
         {
             IUpgradeService upgradeService = Ioc.Default.GetRequiredService<IUpgradeService>();
@@ -461,6 +489,15 @@ namespace FileConverter.ViewModels
         {
             ISettingsService settingsService = Ioc.Default.GetRequiredService<ISettingsService>();
             settingsService.RevertSettings();
+
+            // This view model is kept when the window is closed: forget the changes that have not been saved.
+            if (settingsService.Settings != null)
+            {
+                this.SelectedItem = null;
+                this.UnbindNode(this.presetsRootFolder);
+                this.Settings = settingsService.Settings;
+                this.InitializePresetFolders();
+            }
 
             INavigationService navigationService = Ioc.Default.GetRequiredService<INavigationService>();
             navigationService.Close(Pages.Settings, args != null);

@@ -10,8 +10,9 @@
         xmlns:generic="clr-namespace:FileConverter.ValueConverters.Generic"
         xmlns:controls="clr-namespace:FileConverter.Controls"
         x:Class="FileConverter.Views.SettingsWindow"
+        Style="{StaticResource WindowStyle}"
         MinWidth="800" MinHeight="600" 
-        Width="1050" Height="700"
+        Width="1080" Height="760"
         WindowStartupLocation="CenterScreen" Icon="/FileConverter;component/Resources/ApplicationIcon.ico"
         mc:Ignorable="d"
         DataContext="{Binding Settings, Source={StaticResource Locator}}">
@@ -30,98 +31,87 @@
             <generic:EqualsConverter x:Key="EqualsConverter"/>
 
             <DataTemplate x:Key="NoPresetSelectedTemplate" DataType="{x:Type viewModels:SettingsViewModel}">
-                <Label HorizontalAlignment="Center" VerticalAlignment="Center" Height="auto" FontSize="20" Content="{x:Static project:Resources.NoPresetSelected}"/>
+                <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="16" Foreground="{DynamicResource SecondaryTextBrush}" Text="{x:Static project:Resources.NoPresetSelected}"/>
             </DataTemplate>
 
             <DataTemplate x:Key="FolderSelectedTemplate" DataType="{x:Type viewModels:SettingsViewModel}">
-                <GroupBox Header="{x:Static project:Resources.PresetFolder}">
-                    <Grid DataContext="{Binding SelectedFolder}" Margin="5">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="2.5*"/>
-                            <ColumnDefinition Width="*" MaxWidth="240"/>
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="30"/>
-                            <RowDefinition Height="*"/>
-                        </Grid.RowDefinitions>
-
-                        <DockPanel Grid.Row="0" Grid.Column="0">
-                            <Label Content="{x:Static project:Resources.PresetFolderName}" HorizontalContentAlignment="Right" Margin="0,0,5,0"/>
-                            <TextBox Margin="5,2,25,2" TextWrapping="Wrap" Width="Auto" FontSize="15"
-                                     Loaded="SelectedFolderName_OnLoaded"
-                                     Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, ValidatesOnDataErrors=True}" />
-                        </DockPanel>
-                    </Grid>
+                <GroupBox Header="{x:Static project:Resources.PresetFolder}" VerticalAlignment="Top">
+                    <DockPanel DataContext="{Binding SelectedFolder}">
+                        <Label Content="{x:Static project:Resources.PresetFolderName}" Margin="0,0,8,0" Padding="0" VerticalAlignment="Center"/>
+                        <TextBox Loaded="SelectedFolderName_OnLoaded"
+                                 Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, ValidatesOnDataErrors=True}" />
+                    </DockPanel>
                 </GroupBox>
             </DataTemplate>
 
             <DataTemplate x:Key="PresetSelectedTemplate" DataType="{x:Type viewModels:SettingsViewModel}">
-                <GroupBox Header="{x:Static project:Resources.Preset}">
-                    <Grid Margin="5">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="2.5*"/>
-                            <ColumnDefinition Width="*" MaxWidth="240"/>
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="30"/>
-                            <RowDefinition Height="*"/>
-                        </Grid.RowDefinitions>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="2.5*"/>
+                        <ColumnDefinition Width="*" MaxWidth="260"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
 
-                        <DockPanel Grid.Row="0" Grid.Column="0">
-                            <Label Content="{x:Static project:Resources.PresetName}" Margin="0,0,5,0"/>
-                            <TextBox Margin="5,2,5,2" TextWrapping="Wrap" FontSize="15"
-                                     Loaded="SelectedPresetName_OnLoaded"
+                    <Border Grid.ColumnSpan="2" Style="{StaticResource Card}" Padding="14,10" Margin="0,0,0,12">
+                        <DockPanel>
+                            <Label Content="{x:Static project:Resources.PresetName}" Margin="0,0,8,0" Padding="0" VerticalAlignment="Center"/>
+                            <TextBox Loaded="SelectedPresetName_OnLoaded"
                                      Text="{Binding SelectedPreset.Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, ValidatesOnDataErrors=True}" />
                         </DockPanel>
+                    </Border>
 
-                        <GroupBox Header="{x:Static project:Resources.OutputFormat}" Grid.Row="1" Grid.Column="0" Margin="5">
+                    <GroupBox Header="{x:Static project:Resources.OutputFormat}" Grid.Row="1" Padding="14,12,2,12">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,12,0" Focusable="False">
                             <StackPanel>
-                                <ComboBox Margin="5" Height="29" VerticalAlignment="Top" 
+                                <ComboBox Margin="0,0,0,10"
                                           ItemsSource="{Binding OutputTypes}"
                                           SelectedItem="{Binding SelectedPreset.Preset.OutputType, Converter={StaticResource OutputTypeEnumToViewModel}, Mode=TwoWay}">
                                     <ComboBox.GroupStyle>
                                         <GroupStyle>
                                             <GroupStyle.HeaderTemplate>
                                                 <DataTemplate>
-                                                    <TextBlock Foreground="{DynamicResource MainDarkBrush}" Background="{DynamicResource MainLighterBrush}" FontWeight="Bold" Padding="5,5,5,5"
-                                                                Text="{Binding Name, Converter={StaticResource ObjectToLocalizedString}}"/>
+                                                    <TextBlock Foreground="{DynamicResource AccentTextBrush}" FontSize="12" FontWeight="SemiBold" Padding="8,8,8,4"
+                                                               Text="{Binding Name, Converter={StaticResource ObjectToLocalizedString}}"/>
                                                 </DataTemplate>
                                             </GroupStyle.HeaderTemplate>
                                         </GroupStyle>
                                     </ComboBox.GroupStyle>
                                     <ComboBox.ItemTemplate>
                                         <DataTemplate DataType="{x:Type viewModels:OutputTypeViewModel}">
-                                            <TextBlock Text="{Binding Type}" Padding="10,2,2,2"/>
+                                            <TextBlock Text="{Binding Type}"/>
                                         </DataTemplate>
                                     </ComboBox.ItemTemplate>
                                 </ComboBox>
 
-                                <ContentControl Content="{Binding SelectedPreset.Preset}"
+                                <ContentControl Content="{Binding SelectedPreset.Preset}" Focusable="False"
                                                 Style="{StaticResource ConversionSettingsSelectorStyle}">
                                 </ContentControl>
 
                                 <Separator/>
 
                                 <!-- Output file name template -->
-                                <Grid Margin="5">
+                                <Grid>
                                     <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="2*"/>
                                     </Grid.ColumnDefinitions>
                                     <Grid.RowDefinitions>
-                                        <RowDefinition Height="30"/>
-                                        <RowDefinition Height="23"/>
-                                        <RowDefinition Height="23"/>
-                                        <RowDefinition Height="23"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
                                     </Grid.RowDefinitions>
-                                    <Label Content="{x:Static project:Resources.FileNameTemplate}" Grid.Row="0" HorizontalContentAlignment="Right" Margin="0,0,5,0"/>
-                                    <TextBox Grid.Row="0" Grid.Column="1" Margin="5,2,25,2" TextWrapping="Wrap" Width="Auto" 
-                                                 ToolTip="{x:Static project:Resources.OutputFilePathTemplateHelp}"
-                                                 Text="{Binding SelectedPreset.OutputFileNameTemplate, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, ValidatesOnDataErrors=True}" />
-                                    <Label Content="{x:Static project:Resources.InputExample}" Grid.Row="1" Grid.Column="0" HorizontalContentAlignment="Right" Margin="0,0,5,0" Foreground="{DynamicResource LighterForegroundBrush}" FontSize="10"/>
-                                    <TextBlock Text="{x:Static project:Resources.OutputFileNameTemplateSample}" Grid.Row="1" Grid.Column="1" Margin="5,0,5,0" Foreground="{DynamicResource LighterForegroundBrush}" FontSize="10" VerticalAlignment="Center"/>
-                                    <Label Content="{x:Static project:Resources.OutputExample}" Grid.Row="2" Grid.Column="0" HorizontalContentAlignment="Right" Margin="0,0,5,0" Foreground="{DynamicResource LighterForegroundBrush}" FontSize="10"/>
-                                    <TextBlock Grid.Row="2" Grid.Column="1" Margin="5,0,5,0" Foreground="{DynamicResource LighterForegroundBrush}" FontSize="10" VerticalAlignment="Center">
+                                    <Label Content="{x:Static project:Resources.FileNameTemplate}" Padding="0" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                    <TextBox Grid.Row="0" Grid.Column="1"
+                                             ToolTip="{x:Static project:Resources.OutputFilePathTemplateHelp}"
+                                             Text="{Binding SelectedPreset.OutputFileNameTemplate, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, ValidatesOnDataErrors=True}" />
+                                    <TextBlock Text="{x:Static project:Resources.InputExample}" Grid.Row="1" Margin="0,8,12,0" Style="{StaticResource SecondaryText}"/>
+                                    <TextBlock Text="{x:Static project:Resources.OutputFileNameTemplateSample}" Grid.Row="1" Grid.Column="1" Margin="0,8,0,0" Style="{StaticResource SecondaryText}" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Text="{x:Static project:Resources.OutputExample}" Grid.Row="2" Margin="0,4,12,0" Style="{StaticResource SecondaryText}"/>
+                                    <TextBlock Grid.Row="2" Grid.Column="1" Margin="0,4,0,0" Style="{StaticResource SecondaryText}" TextTrimming="CharacterEllipsis">
                                         <TextBlock.Text>
                                             <MultiBinding Converter="{StaticResource FileNameConverter}">
                                                 <Binding Source="{x:Static project:Resources.OutputFileNameTemplateSample}"/>
@@ -130,67 +120,87 @@
                                             </MultiBinding>
                                         </TextBlock.Text>
                                     </TextBlock>
-                                    <TextBlock Grid.Row="3" Grid.Column="1" Margin="5,0,5,0">
-                                            <Hyperlink CommandParameter="https://github.com/Tichau/FileConverter/wiki/Output-file-path-template" Command="{Binding OpenUrlCommand, Mode=OneWay}"><x:Static Member="project:Resources.Help" /></Hyperlink>
+                                    <TextBlock Grid.Row="3" Grid.Column="1" Margin="0,8,0,0">
+                                        <Hyperlink CommandParameter="https://github.com/Tichau/FileConverter/wiki/Output-file-path-template" Command="{Binding OpenUrlCommand, Mode=OneWay}"><x:Static Member="project:Resources.Help" /></Hyperlink>
                                     </TextBlock>
                                 </Grid>
-
                             </StackPanel>
-                        </GroupBox>
+                        </ScrollViewer>
+                    </GroupBox>
 
-                        <GroupBox Grid.Row="1" Grid.Column="1" Header="{x:Static project:Resources.InputFormats}" Margin="5">
-                            <Grid Margin="5">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="*"/>
-                                    <RowDefinition Height="25"/>
-                                    <RowDefinition Height="25"/>
-                                    <RowDefinition Height="22"/>
-                                </Grid.RowDefinitions>
+                    <GroupBox Grid.Row="1" Grid.Column="1" Header="{x:Static project:Resources.InputFormats}" Margin="12,0,0,0">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                                <Hyperlink CommandParameter="https://github.com/Tichau/FileConverter/wiki/Input-file-post-conversion-actions" Command="{Binding OpenUrlCommand, Mode=OneWay}"><x:Static Member="project:Resources.Help" /></Hyperlink>
+                            </TextBlock>
+                            <ComboBox DockPanel.Dock="Bottom" ItemsSource="{Binding InputPostConversionActions, Mode=OneTime}"
+                                      SelectedItem="{Binding SelectedPreset.Preset.InputPostConversionAction, Mode=TwoWay}">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <ContentPresenter Content="{Binding Converter={StaticResource ObjectToLocalizedString}}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <TextBlock DockPanel.Dock="Bottom" Margin="0,0,0,6" TextWrapping="Wrap" Text="{x:Static project:Resources.ActionWhenConversionSucceedTitle}" ToolTip="{x:Static project:Resources.ActionWhenConversionSucceedDescription}" />
+                            <Separator DockPanel.Dock="Bottom" />
 
-                                <TreeView x:Name="InputTypesTreeView" ItemsSource="{Binding InputCategories}" >
-                                    <TreeView.Resources>
-                                        <HierarchicalDataTemplate DataType="{x:Type viewModels:InputExtensionCategory}" ItemsSource="{Binding InputExtensions}">
-                                            <CheckBox Height="20" VerticalAlignment="Top" Margin="2" IsThreeState="True"
-                                              Content="{Binding Name, Converter={StaticResource ObjectToLocalizedString}}"
-                                              IsChecked="{Binding IsChecked, Mode=TwoWay}">
-                                            </CheckBox>
-                                        </HierarchicalDataTemplate>
-                                        <DataTemplate DataType="{x:Type viewModels:InputExtension}">
-                                            <CheckBox Height="20" VerticalAlignment="Top" Margin="2"
-                                              Content="{Binding Name}" Foreground="{Binding ForegroundBrush}" ToolTip="{Binding ToolTip}"
-                                              IsChecked="{Binding IsChecked, Mode=TwoWay}">
-                                            </CheckBox>
-                                        </DataTemplate>
-                                    </TreeView.Resources>
-                                    <TreeView.ItemContainerStyle>
-                                        <Style TargetType="TreeViewItem">
-                                            <Setter Property="IsExpanded" Value="True"/>
-                                        </Style>
-                                    </TreeView.ItemContainerStyle>
-                                </TreeView>
-
-                                <Label Grid.Row="1" Content="{x:Static project:Resources.ActionWhenConversionSucceedTitle}" ToolTip="{x:Static project:Resources.ActionWhenConversionSucceedDescription}" />
-                                <ComboBox Grid.Row="2" ItemsSource="{Binding InputPostConversionActions, Mode=OneTime}"
-                                              SelectedItem="{Binding SelectedPreset.Preset.InputPostConversionAction, Mode=TwoWay}">
-                                    <ComboBox.ItemTemplate>
-                                        <DataTemplate>
-                                            <ContentPresenter Content="{Binding Converter={StaticResource ObjectToLocalizedString}}" />
-                                        </DataTemplate>
-                                    </ComboBox.ItemTemplate>
-                                </ComboBox>
-
-                                <TextBlock Grid.Row="3" Margin="0,5,0,0">
-                                        <Hyperlink CommandParameter="https://github.com/Tichau/FileConverter/wiki/Input-file-post-conversion-actions" Command="{Binding OpenUrlCommand, Mode=OneWay}"><x:Static Member="project:Resources.Help" /></Hyperlink>
-                                </TextBlock>
-                            </Grid>
-                        </GroupBox>
-                    </Grid>
-                </GroupBox>
+                            <TreeView x:Name="InputTypesTreeView" ItemsSource="{Binding InputCategories}" >
+                                <TreeView.Resources>
+                                    <HierarchicalDataTemplate DataType="{x:Type viewModels:InputExtensionCategory}" ItemsSource="{Binding InputExtensions}">
+                                        <CheckBox Margin="4" IsThreeState="True"
+                                                  Content="{Binding Name, Converter={StaticResource ObjectToLocalizedString}}"
+                                                  IsChecked="{Binding IsChecked, Mode=TwoWay}">
+                                        </CheckBox>
+                                    </HierarchicalDataTemplate>
+                                    <DataTemplate DataType="{x:Type viewModels:InputExtension}">
+                                        <CheckBox Margin="4" Content="{Binding Name}" ToolTip="{Binding ToolTip}"
+                                                  IsChecked="{Binding IsChecked, Mode=TwoWay}">
+                                            <CheckBox.Style>
+                                                <Style TargetType="{x:Type CheckBox}" BasedOn="{StaticResource {x:Type CheckBox}}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsAvailable}" Value="False">
+                                                            <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </CheckBox.Style>
+                                        </CheckBox>
+                                    </DataTemplate>
+                                </TreeView.Resources>
+                                <TreeView.ItemContainerStyle>
+                                    <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
+                                        <Setter Property="IsExpanded" Value="True"/>
+                                    </Style>
+                                </TreeView.ItemContainerStyle>
+                            </TreeView>
+                        </DockPanel>
+                    </GroupBox>
+                </Grid>
             </DataTemplate>
 
+            <!-- Line of the application settings -->
+            <Style x:Key="SettingRow" TargetType="{x:Type Border}">
+                <Setter Property="MinHeight" Value="52" />
+                <Setter Property="Padding" Value="0,9" />
+                <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
+                <Setter Property="BorderThickness" Value="0,0,0,1" />
+            </Style>
+            <Style x:Key="SettingLabel" TargetType="{x:Type TextBlock}">
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+                <Setter Property="Margin" Value="0,0,20,0" />
+            </Style>
+            <Style x:Key="SettingComboBox" TargetType="{x:Type ComboBox}" BasedOn="{StaticResource {x:Type ComboBox}}">
+                <Setter Property="DockPanel.Dock" Value="Right" />
+                <Setter Property="Width" Value="280" />
+            </Style>
+
+            <!-- Icon of an external service, with the color of the text -->
+            <Style x:Key="MaskIcon" TargetType="{x:Type Rectangle}">
+                <Setter Property="Width" Value="28" />
+                <Setter Property="Height" Value="28" />
+                <Setter Property="Fill" Value="{DynamicResource TextBrush}" />
+            </Style>
             <Style x:Key="SettingsSelectorStyle" TargetType="{x:Type ContentControl}">
                 <Setter Property="ContentTemplate" Value="{StaticResource NoPresetSelectedTemplate}"/>
                 <Style.Triggers>
@@ -209,146 +219,143 @@
         <Binding Converter="{StaticResource ApplicationVersionToApplicationName}" Mode="OneWay" Path="(local:Application.ApplicationVersion)"/>
     </Window.Title>
 
-    <Grid Margin="10">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="53"/>
-            <RowDefinition Height="*"/>
-            <RowDefinition Height="30"/>
-        </Grid.RowDefinitions>
-
+    <DockPanel Margin="20,12,20,20">
         <!-- Header -->
-        <Grid Margin="0,0,0,5">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="48"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
+        <TextBlock DockPanel.Dock="Top" Text="{x:Static project:Resources.Settings}" Style="{StaticResource TitleText}" Margin="0,0,0,8" />
 
-            <Image HorizontalAlignment="Left" Height="48" Width="48" VerticalAlignment="Top"
-                   Source="{Binding Source=/FileConverter;component/Resources/SettingsIcon.ico, Converter={StaticResource IcoFileSizeSelector}, ConverterParameter=96}">
-            </Image>
+        <Button DockPanel.Dock="Bottom" Content="{x:Static project:Resources.Save}" HorizontalAlignment="Right" MinWidth="110" Margin="0,14,0,0"
+                Command="{Binding SaveCommand}" Style="{StaticResource PrimaryButton}" />
 
-            <Label Grid.Column="1" Content="{x:Static project:Resources.Settings}" FontSize="20" Margin="4" VerticalAlignment="Center" />
-        </Grid>
-        
-        <TabControl Grid.Row="1">
+        <TabControl>
 
             <!-- Conversion presets settings -->
-            <TabItem Header="{x:Static project:Resources.ConversionPresets}" Height="28">
-                <Grid Grid.Row="1">
+            <TabItem Header="{x:Static project:Resources.ConversionPresets}">
+                <Grid>
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="3.5*"/>
+                        <ColumnDefinition Width="*" MinWidth="250"/>
+                        <ColumnDefinition Width="3*"/>
                     </Grid.ColumnDefinitions>
 
                     <!-- Preset list -->
-                    <Grid x:Name="PresetListGrid" Margin="5">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="*"/>
-                            <RowDefinition Height="25"/>
-                        </Grid.RowDefinitions>
+                    <Border Style="{StaticResource Card}" Padding="8">
+                        <DockPanel>
+                            <!-- Same commands as the context menu -->
+                            <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                                <WrapPanel.Resources>
+                                    <Style TargetType="{x:Type Button}" BasedOn="{StaticResource ToolButton}">
+                                        <Setter Property="Width" Value="32" />
+                                        <Setter Property="Height" Value="32" />
+                                    </Style>
+                                    <Style TargetType="{x:Type controls:Icon}">
+                                        <Setter Property="Width" Value="18" />
+                                        <Setter Property="Height" Value="18" />
+                                    </Style>
+                                </WrapPanel.Resources>
+                                <Button Command="{Binding AddNewPresetCommand}" ToolTip="{x:Static project:Resources.AddNewPreset}">
+                                    <controls:Icon Data="{StaticResource AddIcon}" />
+                                </Button>
+                                <Button Command="{Binding CreateFolderCommand}" ToolTip="{x:Static project:Resources.CreateANewFolder}">
+                                    <controls:Icon Data="{StaticResource NewFolderIcon}" />
+                                </Button>
+                                <Button Command="{Binding DuplicatePresetCommand}" ToolTip="{x:Static project:Resources.DuplicatePreset}">
+                                    <controls:Icon Data="{StaticResource DuplicateIcon}" />
+                                </Button>
+                                <Button Command="{Binding ImportPresetCommand}" ToolTip="{x:Static project:Resources.ImportPresets}">
+                                    <controls:Icon Data="{StaticResource DownloadIcon}" />
+                                </Button>
+                                <Button Command="{Binding ExportPresetCommand}" ToolTip="{x:Static project:Resources.ExportSelectedPresets}">
+                                    <controls:Icon Data="{StaticResource ExportIcon}" />
+                                </Button>
+                                <Button Command="{Binding RemoveSelectedPresetCommand}" ToolTip="{x:Static project:Resources.RemoveSelectedPreset}">
+                                    <controls:Icon Data="{StaticResource DeleteIcon}" />
+                                </Button>
+                            </WrapPanel>
 
-                        <TreeView Name="PresetTreeView" Grid.Row="0" AllowDrop="True" views:DragDropExtension.ScrollOnDragDrop="True"
-                                  ItemsSource="{Binding PresetsRootFolder.Children}"
-                                  Width="{Binding ActualWidth, ElementName=PresetListGrid, Mode=OneWay}">
-                            <TreeView.Resources>
-                                <HierarchicalDataTemplate DataType="{x:Type viewModels:PresetFolderNode}" ItemsSource="{Binding Children}">
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Image HorizontalAlignment="Left" Height="24" Width="24" VerticalAlignment="Top" Margin="5"
-                                               Source="{Binding Source=/FileConverter;component/Resources/FolderIcon.ico, Converter={StaticResource IcoFileSizeSelector}, ConverterParameter=48}">
-                                        </Image>
-                                        <TextBlock Text="{Binding Name}" FontWeight="DemiBold" FontSize="14" VerticalAlignment="Center" Margin="5,0"/>
-                                    </StackPanel>
-                                </HierarchicalDataTemplate>
-                                <DataTemplate DataType="{x:Type viewModels:PresetNode}">
-                                    <TextBlock Text="{Binding Name}" FontSize="12" Margin="5" />
-                                </DataTemplate>
-                            </TreeView.Resources>
-                            <TreeView.ItemContainerStyle>
-                                <Style TargetType="{x:Type TreeViewItem}">
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding HasError, FallbackValue=False}" Value="True">
-                                            <Setter Property="Background" Value="{StaticResource ErrorForegroundBrush}"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                    <Style.Resources>
-                                        <SolidColorBrush x:Key="{x:Static SystemColors.HighlightBrushKey}" Color="{DynamicResource MainLighterColor}" />
-                                        <SolidColorBrush x:Key="{x:Static SystemColors.HighlightTextBrushKey}" Color="{DynamicResource MainDarkerColor}" />
-                                        <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightBrushKey}" Color="{DynamicResource DarkBackgroundColor}" />
-                                        <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightTextBrushKey}" Color="{DynamicResource LightForegroundColor}" />
-                                    </Style.Resources>
+                            <TextBlock DockPanel.Dock="Bottom" Margin="6,8,6,4">
+                                <Hyperlink CommandParameter="https://github.com/Tichau/FileConverter/wiki/How-to-create-a-new-custom-preset%3F" Command="{Binding OpenUrlCommand, Mode=OneWay}"><x:Static Member="project:Resources.Help" /></Hyperlink>
+                            </TextBlock>
 
-                                    <Setter Property="IsExpanded" Value="True"/>
+                            <TreeView Name="PresetTreeView" AllowDrop="True" views:DragDropExtension.ScrollOnDragDrop="True"
+                                      ItemsSource="{Binding PresetsRootFolder.Children}">
+                                <TreeView.Resources>
+                                    <HierarchicalDataTemplate DataType="{x:Type viewModels:PresetFolderNode}" ItemsSource="{Binding Children}">
+                                        <DockPanel Margin="2,6,6,6">
+                                            <controls:Icon Data="{StaticResource FolderIcon}" Width="18" Height="18" Margin="0,0,8,0" />
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                        </DockPanel>
+                                    </HierarchicalDataTemplate>
+                                    <DataTemplate DataType="{x:Type viewModels:PresetNode}">
+                                        <TextBlock Text="{Binding Name}" Margin="8,5" TextTrimming="CharacterEllipsis" />
+                                    </DataTemplate>
+                                </TreeView.Resources>
+                                <TreeView.ItemContainerStyle>
+                                    <Style TargetType="{x:Type TreeViewItem}" BasedOn="{StaticResource {x:Type TreeViewItem}}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasError, FallbackValue=False}" Value="True">
+                                                <Setter Property="Background" Value="{DynamicResource ErrorBackgroundBrush}"/>
+                                                <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                        <Setter Property="IsExpanded" Value="True"/>
 
-                                    <EventSetter Event="PreviewMouseLeftButtonDown"  Handler="TreeView_MouseDown"/>
-                                    <EventSetter Event="MouseUp"  Handler="TreeView_MouseUp"/>
-                                    <EventSetter Event="DragOver"  Handler="TreeView_DragOver"/>
-                                    <EventSetter Event="Drop" Handler="TreeView_Drop"/>
-                                    <EventSetter Event="MouseMove" Handler="TreeView_MouseMove"/>
-                                </Style>
-                            </TreeView.ItemContainerStyle>
-                            <behaviors:Interaction.Behaviors>
-                                <views:TreeViewSelectionBehavior
-                                    SelectedItem="{Binding SelectedItem, Mode=TwoWay}"
-                                    HierarchyPredicate="{Binding PresetsHierarchyPredicate}"
-                                    ExpandSelected="False"/>
-                            </behaviors:Interaction.Behaviors>
-                            <TreeView.ContextMenu>
-                                <ContextMenu>
-                                    <MenuItem Header="{x:Static project:Resources.CreateANewFolder}" Command="{Binding CreateFolderCommand}">
-                                        <MenuItem.Icon>
-                                            <Image Source="{Binding Source=/FileConverter;component/Resources/FolderIcon.ico, Converter={StaticResource IcoFileSizeSelector}, ConverterParameter=48}" 
-                                                   Style="{StaticResource EnableDisableImageStyle}"/>
-                                        </MenuItem.Icon>
-                                    </MenuItem>
-                                    <MenuItem Header="{x:Static project:Resources.AddNewPreset}" Command="{Binding AddNewPresetCommand}">
-                                        <MenuItem.Icon>
-                                            <Image Source="{Binding Source=/FileConverter;component/Resources/PresetIcon.ico, Converter={StaticResource IcoFileSizeSelector}, ConverterParameter=48}" 
-                                                   Style="{StaticResource EnableDisableImageStyle}"/>
-                                        </MenuItem.Icon>
-                                    </MenuItem>
-                                    <MenuItem Header="{x:Static project:Resources.DuplicatePreset}" Command="{Binding DuplicatePresetCommand}">
-                                        <MenuItem.Icon>
-                                            <Image Source="{Binding Source=/FileConverter;component/Resources/DuplicatePresetIcon.ico, Converter={StaticResource IcoFileSizeSelector}, ConverterParameter=48}" 
-                                                   Style="{StaticResource EnableDisableImageStyle}"/>
-                                        </MenuItem.Icon>
-                                    </MenuItem>
-                                    <Separator />
-                                    <MenuItem Header="{x:Static project:Resources.ImportPresets}" Command="{Binding ImportPresetCommand}">
-                                        <MenuItem.Icon>
-                                            <Image Source="{Binding Source=/FileConverter;component/Resources/ImportIcon.ico, Converter={StaticResource IcoFileSizeSelector}, ConverterParameter=48}" 
-                                                   Style="{StaticResource EnableDisableImageStyle}"/>
-                                        </MenuItem.Icon>
-                                    </MenuItem>
-                                    <MenuItem Header="{x:Static project:Resources.ExportSelectedPresets}" Command="{Binding ExportPresetCommand}">
-                                        <MenuItem.Icon>
-                                            <Image Source="{Binding Source=/FileConverter;component/Resources/ExportIcon.ico, Converter={StaticResource IcoFileSizeSelector}, ConverterParameter=48}" 
-                                                   Style="{StaticResource EnableDisableImageStyle}"/>
-                                        </MenuItem.Icon>
-                                    </MenuItem>
-                                    <Separator />
-                                    <MenuItem Header="{x:Static project:Resources.RemoveSelectedPreset}" Command="{Binding RemoveSelectedPresetCommand}">
-                                        <MenuItem.Icon>
-                                            <Image Source="{Binding Source=/FileConverter;component/Resources/DeleteIcon.ico, Converter={StaticResource IcoFileSizeSelector}, ConverterParameter=48}" 
-                                                   Style="{StaticResource EnableDisableImageStyle}"/>
-                                        </MenuItem.Icon>
-                                    </MenuItem>
-                                </ContextMenu>
-                            </TreeView.ContextMenu>
-                            <TreeView.InputBindings>
-                                <KeyBinding Key="Delete" Command="{Binding RemoveSelectedPresetCommand}"/>
-                            </TreeView.InputBindings>
-                        </TreeView>
-
-                        <TextBlock Margin="4" Grid.Row="1">
-                            <Hyperlink CommandParameter="https://github.com/Tichau/FileConverter/wiki/How-to-create-a-new-custom-preset%3F" Command="{Binding OpenUrlCommand, Mode=OneWay}"><x:Static Member="project:Resources.Help" /></Hyperlink>
-                        </TextBlock>
-                    </Grid>
+                                        <EventSetter Event="PreviewMouseLeftButtonDown"  Handler="TreeView_MouseDown"/>
+                                        <EventSetter Event="MouseUp"  Handler="TreeView_MouseUp"/>
+                                        <EventSetter Event="DragOver"  Handler="TreeView_DragOver"/>
+                                        <EventSetter Event="Drop" Handler="TreeView_Drop"/>
+                                        <EventSetter Event="MouseMove" Handler="TreeView_MouseMove"/>
+                                    </Style>
+                                </TreeView.ItemContainerStyle>
+                                <behaviors:Interaction.Behaviors>
+                                    <views:TreeViewSelectionBehavior
+                                        SelectedItem="{Binding SelectedItem, Mode=TwoWay}"
+                                        HierarchyPredicate="{Binding PresetsHierarchyPredicate}"
+                                        ExpandSelected="False"/>
+                                </behaviors:Interaction.Behaviors>
+                                <TreeView.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Header="{x:Static project:Resources.CreateANewFolder}" Command="{Binding CreateFolderCommand}">
+                                            <MenuItem.Icon>
+                                                <controls:Icon Data="{StaticResource NewFolderIcon}" Width="18" Height="18" />
+                                            </MenuItem.Icon>
+                                        </MenuItem>
+                                        <MenuItem Header="{x:Static project:Resources.AddNewPreset}" Command="{Binding AddNewPresetCommand}">
+                                            <MenuItem.Icon>
+                                                <controls:Icon Data="{StaticResource AddIcon}" Width="18" Height="18" />
+                                            </MenuItem.Icon>
+                                        </MenuItem>
+                                        <MenuItem Header="{x:Static project:Resources.DuplicatePreset}" Command="{Binding DuplicatePresetCommand}">
+                                            <MenuItem.Icon>
+                                                <controls:Icon Data="{StaticResource DuplicateIcon}" Width="18" Height="18" />
+                                            </MenuItem.Icon>
+                                        </MenuItem>
+                                        <Separator />
+                                        <MenuItem Header="{x:Static project:Resources.ImportPresets}" Command="{Binding ImportPresetCommand}">
+                                            <MenuItem.Icon>
+                                                <controls:Icon Data="{StaticResource DownloadIcon}" Width="18" Height="18" />
+                                            </MenuItem.Icon>
+                                        </MenuItem>
+                                        <MenuItem Header="{x:Static project:Resources.ExportSelectedPresets}" Command="{Binding ExportPresetCommand}">
+                                            <MenuItem.Icon>
+                                                <controls:Icon Data="{StaticResource ExportIcon}" Width="18" Height="18" />
+                                            </MenuItem.Icon>
+                                        </MenuItem>
+                                        <Separator />
+                                        <MenuItem Header="{x:Static project:Resources.RemoveSelectedPreset}" Command="{Binding RemoveSelectedPresetCommand}">
+                                            <MenuItem.Icon>
+                                                <controls:Icon Data="{StaticResource DeleteIcon}" Width="18" Height="18" />
+                                            </MenuItem.Icon>
+                                        </MenuItem>
+                                    </ContextMenu>
+                                </TreeView.ContextMenu>
+                                <TreeView.InputBindings>
+                                    <KeyBinding Key="Delete" Command="{Binding RemoveSelectedPresetCommand}"/>
+                                </TreeView.InputBindings>
+                            </TreeView>
+                        </DockPanel>
+                    </Border>
 
                     <!-- Selected item settings -->
-                    <ContentControl x:Name="SelectedItemSettings" Grid.Column="1" Margin="5,5,0,0"
+                    <ContentControl x:Name="SelectedItemSettings" Grid.Column="1" Margin="12,0,0,0" Focusable="False"
                                     Content="{Binding .}"
                                     Style="{StaticResource SettingsSelectorStyle}">
                     </ContentControl>
@@ -357,162 +364,189 @@
 
             <!-- Application settings -->
             <TabItem Header="{x:Static project:Resources.Application}">
-                <Grid Margin="5">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                    </Grid.RowDefinitions>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                    <Border Style="{StaticResource Card}" Padding="18,4" VerticalAlignment="Top">
+                        <StackPanel>
+                            <Border Style="{StaticResource SettingRow}">
+                                <DockPanel>
+                                    <ComboBox Style="{StaticResource SettingComboBox}" ItemsSource="{Binding SupportedCultures, Mode=OneTime}" AutomationProperties.Name="{x:Static project:Resources.Language}"
+                                              SelectedValue="{Binding Settings.ApplicationLanguage, Mode=TwoWay}">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <ContentPresenter Content="{Binding Converter={StaticResource CultureInfoToString}}" />
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                    <TextBlock Style="{StaticResource SettingLabel}" Text="{x:Static project:Resources.Language}" />
+                                </DockPanel>
+                            </Border>
 
-                    <Label Grid.Row="0" Grid.Column="0" Content="{x:Static project:Resources.Language}" HorizontalAlignment="Right" Margin="0,0,5,0"/>
-                    <ComboBox Grid.Row="0" Grid.Column="1" ItemsSource="{Binding SupportedCultures, Mode=OneTime}" Margin="0,0,0,1"
-                              SelectedValue="{Binding Settings.ApplicationLanguage, Mode=TwoWay}">
-                        <ComboBox.ItemTemplate>
-                            <DataTemplate>
-                                <ContentPresenter Content="{Binding Converter={StaticResource CultureInfoToString}}" />
-                            </DataTemplate>
-                        </ComboBox.ItemTemplate>
-                    </ComboBox>
+                            <Border Style="{StaticResource SettingRow}">
+                                <DockPanel>
+                                    <ComboBox Style="{StaticResource SettingComboBox}" ItemsSource="{Binding Themes, Mode=OneTime}" AutomationProperties.Name="{x:Static project:Resources.Theme}"
+                                              SelectedItem="{Binding Settings.Theme, Mode=TwoWay}">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <ContentPresenter Content="{Binding Converter={StaticResource ObjectToLocalizedString}}" />
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                    <TextBlock Style="{StaticResource SettingLabel}" Text="{x:Static project:Resources.Theme}" />
+                                </DockPanel>
+                            </Border>
 
-                    <Label Grid.Row="1" Grid.Column="0" Content="{x:Static project:Resources.MaximumNumberOfSimultaneousConversions}" HorizontalAlignment="Right" Margin="0,0,5,0"/>
-                    <DockPanel Grid.Row="1" Grid.Column="1" Margin="0,5,0,5">
-                        <Label DockPanel.Dock="Right" Width="50">
-                            <Label.Style>
-                                <Style TargetType="Label">
-                                    <Setter Property="Content" Value="{Binding Settings.MaximumNumberOfSimultaneousConversions}"/>
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding Settings.MaximumNumberOfSimultaneousConversions}" Value="0">
-                                            <Setter Property="Content" Value="Auto"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Label.Style>
-                        </Label>
-                        <Slider Minimum="0" Maximum="16" SmallChange="1" TickFrequency="1" IsSnapToTickEnabled="True" TickPlacement="BottomRight"
-                                Value="{Binding Settings.MaximumNumberOfSimultaneousConversions, Mode=TwoWay}" />
-                    </DockPanel>
+                            <Border Style="{StaticResource SettingRow}">
+                                <DockPanel>
+                                    <DockPanel DockPanel.Dock="Right" Width="280">
+                                        <Label DockPanel.Dock="Right" Width="50" HorizontalContentAlignment="Right" Padding="0" VerticalAlignment="Center">
+                                            <Label.Style>
+                                                <Style TargetType="Label" BasedOn="{StaticResource {x:Type Label}}">
+                                                    <Setter Property="Content" Value="{Binding Settings.MaximumNumberOfSimultaneousConversions}"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Settings.MaximumNumberOfSimultaneousConversions}" Value="0">
+                                                            <Setter Property="Content" Value="Auto"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Label.Style>
+                                        </Label>
+                                        <Slider Minimum="0" Maximum="16" SmallChange="1" TickFrequency="1" IsSnapToTickEnabled="True" TickPlacement="BottomRight" VerticalAlignment="Center"
+                                                AutomationProperties.Name="{x:Static project:Resources.MaximumNumberOfSimultaneousConversions}"
+                                                Value="{Binding Settings.MaximumNumberOfSimultaneousConversions, Mode=TwoWay}" />
+                                    </DockPanel>
+                                    <TextBlock Style="{StaticResource SettingLabel}" Text="{x:Static project:Resources.MaximumNumberOfSimultaneousConversions}" />
+                                </DockPanel>
+                            </Border>
 
-                    <Label Grid.Row="2" Grid.Column="0" Content="{x:Static project:Resources.AutomaticallyExitWhenAllConversionsFinished}" HorizontalAlignment="Right" Margin="0,0,5,0"/>
-                    <CheckBox Grid.Row="2" Grid.Column="1" x:Name="QuitAtEndCheckBox" IsChecked="{Binding Settings.ExitApplicationWhenConversionsFinished, Mode=TwoWay}"  Margin="0,5,0,5" />
+                            <Border Style="{StaticResource SettingRow}">
+                                <DockPanel>
+                                    <CheckBox x:Name="QuitAtEndCheckBox" DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}" AutomationProperties.Name="{x:Static project:Resources.AutomaticallyExitWhenAllConversionsFinished}"
+                                              IsChecked="{Binding Settings.ExitApplicationWhenConversionsFinished, Mode=TwoWay}" />
+                                    <TextBlock Style="{StaticResource SettingLabel}" Text="{x:Static project:Resources.AutomaticallyExitWhenAllConversionsFinished}" />
+                                </DockPanel>
+                            </Border>
 
-                    <Label Grid.Row="3" Grid.Column="0" Content="{x:Static project:Resources.ExitWaitingDuration}" HorizontalAlignment="Right" Margin="0,0,5,0" Visibility="{Binding IsChecked, Converter={StaticResource BoolToVisibility}, ConverterParameter=Collapsed, ElementName=QuitAtEndCheckBox}"/>
-                    <DockPanel Grid.Row="3" Grid.Column="1"  Margin="0,5,0,5" Visibility="{Binding IsChecked, Converter={StaticResource BoolToVisibility}, ConverterParameter=Collapsed, ElementName=QuitAtEndCheckBox}">
-                        <Slider x:Name="DurationBeforeQuitSlider" Value="{Binding Settings.DurationBetweenEndOfConversionsAndApplicationExit, Mode=TwoWay}" Minimum="0" Maximum="10" SmallChange="0.1" IsSnapToTickEnabled="True" Width="250" TickFrequency="0.1"/>
-                        <Label Content="{Binding Value, Converter={StaticResource DoubleToTimeString}, ElementName=DurationBeforeQuitSlider}"/>
-                    </DockPanel>
+                            <Border Style="{StaticResource SettingRow}" Visibility="{Binding IsChecked, Converter={StaticResource BoolToVisibility}, ConverterParameter=Collapsed, ElementName=QuitAtEndCheckBox}">
+                                <DockPanel>
+                                    <DockPanel DockPanel.Dock="Right" Width="280">
+                                        <Label DockPanel.Dock="Right" Width="50" HorizontalContentAlignment="Right" Padding="0" VerticalAlignment="Center" Content="{Binding Value, Converter={StaticResource DoubleToTimeString}, ElementName=DurationBeforeQuitSlider}"/>
+                                        <Slider x:Name="DurationBeforeQuitSlider" Value="{Binding Settings.DurationBetweenEndOfConversionsAndApplicationExit, Mode=TwoWay}" Minimum="0" Maximum="10" SmallChange="0.1" IsSnapToTickEnabled="True" TickFrequency="0.1" VerticalAlignment="Center"
+                                                AutomationProperties.Name="{x:Static project:Resources.ExitWaitingDuration}" />
+                                    </DockPanel>
+                                    <TextBlock Style="{StaticResource SettingLabel}" Text="{x:Static project:Resources.ExitWaitingDuration}" />
+                                </DockPanel>
+                            </Border>
 
-                    <Label Grid.Row="4" Grid.Column="0" Content="{x:Static project:Resources.AutomaticallyCheckForUpdates}" HorizontalAlignment="Right" Margin="0,0,5,0"/>
-                    <CheckBox Grid.Row="4" Grid.Column="1" IsChecked="{Binding Settings.CheckUpgradeAtStartup, Mode=TwoWay}" Margin="0,5,0,5" />
+                            <Border Style="{StaticResource SettingRow}">
+                                <DockPanel>
+                                    <CheckBox DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}" AutomationProperties.Name="{x:Static project:Resources.AutomaticallyCheckForUpdates}"
+                                              IsChecked="{Binding Settings.CheckUpgradeAtStartup, Mode=TwoWay}" />
+                                    <TextBlock Style="{StaticResource SettingLabel}" Text="{x:Static project:Resources.AutomaticallyCheckForUpdates}" />
+                                </DockPanel>
+                            </Border>
 
-                    <Label Grid.Row="5" Grid.Column="0" Content="{x:Static project:Resources.CopyFilesInClipboardAfterConversion}" HorizontalAlignment="Right" Margin="0,0,5,0"/>
-                    <CheckBox Grid.Row="5" Grid.Column="1" x:Name="CopyFilesInClipboardAfterConversionCheckBox" IsChecked="{Binding Settings.CopyFilesInClipboardAfterConversion, Mode=TwoWay}"  Margin="0,5,0,5" />
+                            <Border Style="{StaticResource SettingRow}">
+                                <DockPanel>
+                                    <CheckBox DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}" AutomationProperties.Name="{x:Static project:Resources.CopyFilesInClipboardAfterConversion}"
+                                              IsChecked="{Binding Settings.CopyFilesInClipboardAfterConversion, Mode=TwoWay}" />
+                                    <TextBlock Style="{StaticResource SettingLabel}" Text="{x:Static project:Resources.CopyFilesInClipboardAfterConversion}" />
+                                </DockPanel>
+                            </Border>
 
-                    <Label Grid.Row="7" Grid.Column="0" Content="{x:Static project:Resources.CopyStreamsWhenPossible}" HorizontalAlignment="Right" Margin="0,0,5,0"/>
-                    <CheckBox Grid.Row="7" Grid.Column="1" IsChecked="{Binding Settings.CopyStreamsWhenPossible, Mode=TwoWay}" Margin="0,5,0,5" />
+                            <Border Style="{StaticResource SettingRow}">
+                                <DockPanel>
+                                    <ComboBox Style="{StaticResource SettingComboBox}" ItemsSource="{Binding HardwareAccelerationModes, Mode=OneTime}" AutomationProperties.Name="{x:Static project:Resources.HardwareAccelerationMode}"
+                                              SelectedValue="{Binding Settings.HardwareAccelerationMode, Mode=TwoWay}">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <ContentPresenter Content="{Binding Converter={StaticResource HardwareAccelerationModeToString}}" />
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                    <TextBlock Style="{StaticResource SettingLabel}" Text="{x:Static project:Resources.HardwareAccelerationMode}" />
+                                </DockPanel>
+                            </Border>
 
-                    <Label Grid.Row="6" Grid.Column="0" Content="{x:Static project:Resources.HardwareAccelerationMode}" HorizontalAlignment="Right" Margin="0,0,5,0"/>
-                    <ComboBox Grid.Row="6" Grid.Column="1" ItemsSource="{Binding HardwareAccelerationModes, Mode=OneTime}" Margin="0,0,0,1"
-                              SelectedValue="{Binding Settings.HardwareAccelerationMode, Mode=TwoWay}">
-                        <ComboBox.ItemTemplate>
-                            <DataTemplate>
-                                <ContentPresenter Content="{Binding Converter={StaticResource HardwareAccelerationModeToString}}" />
-                            </DataTemplate>
-                        </ComboBox.ItemTemplate>
-                    </ComboBox>
-                </Grid>
+                            <Border Style="{StaticResource SettingRow}" BorderThickness="0">
+                                <DockPanel>
+                                    <CheckBox DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}" AutomationProperties.Name="{x:Static project:Resources.CopyStreamsWhenPossible}"
+                                              IsChecked="{Binding Settings.CopyStreamsWhenPossible, Mode=TwoWay}" />
+                                    <TextBlock Style="{StaticResource SettingLabel}" Text="{x:Static project:Resources.CopyStreamsWhenPossible}" />
+                                </DockPanel>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                </ScrollViewer>
             </TabItem>
 
             <!-- About -->
             <TabItem Header="{x:Static project:Resources.About}">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="256"/>
-                    </Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="50"/>
-                        <RowDefinition Height="*"/>
-                        <RowDefinition Height="45"/>
-                        <RowDefinition Height="30"/>
-                    </Grid.RowDefinitions>
+                <Border Style="{StaticResource Card}" Padding="20">
+                    <DockPanel>
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,16">
+                            <Image Width="64" Height="64" Margin="0,0,16,0"
+                                   Source="{Binding Source=/FileConverter;component/Resources/ApplicationIcon.ico, Converter={StaticResource IcoFileSizeSelector}, ConverterParameter=256}" />
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button ToolTip="{x:Static project:Resources.GitHubButtonDescription}" Margin="4,0,0,0"
+                                        Command="{Binding OpenUrlCommand, Mode=OneWay}" CommandParameter="https://github.com/Tichau/FileConverter/?from=about"
+                                        Style="{StaticResource ToolButton}">
+                                    <Rectangle Style="{StaticResource MaskIcon}">
+                                        <Rectangle.OpacityMask>
+                                            <ImageBrush ImageSource="/FileConverter;component/Resources/GitHub-Icon.png" />
+                                        </Rectangle.OpacityMask>
+                                    </Rectangle>
+                                </Button>
+                                <Button ToolTip="{x:Static project:Resources.IssueButtonDescription}" Margin="4,0,0,0"
+                                        Command="{Binding OpenUrlCommand, Mode=OneWay}" CommandParameter="https://github.com/Tichau/FileConverter/issues?from=about"
+                                        Style="{StaticResource ToolButton}">
+                                    <Rectangle Style="{StaticResource MaskIcon}">
+                                        <Rectangle.OpacityMask>
+                                            <ImageBrush ImageSource="/FileConverter;component/Resources/GitHub-Issue-Icon.png" />
+                                        </Rectangle.OpacityMask>
+                                    </Rectangle>
+                                </Button>
+                                <Button ToolTip="{x:Static project:Resources.DocumentationButtonDescription}" Margin="4,0,0,0"
+                                        Command="{Binding OpenUrlCommand, Mode=OneWay}" CommandParameter="https://github.com/Tichau/FileConverter/wiki?from=about"
+                                        Style="{StaticResource ToolButton}">
+                                    <Rectangle Style="{StaticResource MaskIcon}">
+                                        <Rectangle.OpacityMask>
+                                            <ImageBrush ImageSource="/FileConverter;component/Resources/GitHub-Documentation-Icon.png" />
+                                        </Rectangle.OpacityMask>
+                                    </Rectangle>
+                                </Button>
+                                <Button ToolTip="{x:Static project:Resources.WebsiteButtonDescription}" Margin="4,0,0,0"
+                                        Command="{Binding OpenUrlCommand, Mode=OneWay}" CommandParameter="https://file-converter.io?from=about"
+                                        Style="{StaticResource ToolButton}">
+                                    <Rectangle Style="{StaticResource MaskIcon}">
+                                        <Rectangle.OpacityMask>
+                                            <ImageBrush ImageSource="/FileConverter;component/Resources/WebSite-Icon.png" />
+                                        </Rectangle.OpacityMask>
+                                    </Rectangle>
+                                </Button>
+                            </StackPanel>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock FontSize="22" FontWeight="SemiBold" Text="{Binding Path=(local:Application.ApplicationVersion), Converter={StaticResource ApplicationVersionToApplicationName}, Mode=OneWay}" />
+                                <TextBlock Margin="0,4,0,0" Style="{StaticResource SecondaryText}" Text="Copyright @ 2026, Adrien Allard. All right reserved." />
+                            </StackPanel>
+                        </DockPanel>
 
-                    <DockPanel Grid.Row="0" Grid.Column="0">
-                        <Label FontSize="28">
-                            <Label.Content>
-                                <Binding Path="(local:Application.ApplicationVersion)" Converter="{StaticResource ApplicationVersionToApplicationName}" Mode="OneWay" />
-                            </Label.Content>
-                        </Label>
-                    </DockPanel>
+                        <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
+                            <controls:IconButton DockPanel.Dock="Right" Margin="16,0,0,0" Background="#0467B4" Foreground="White" MouseOverBrush="#007AD8" PressedBrush="#0F4199"
+                                                 Command="{Binding OpenUrlCommand, Mode=OneWay}" CommandParameter="https://www.paypal.com/cgi-bin/webscr?cmd=_donations&amp;business=3BDWQTYTTA3D8&amp;item_name=File+Converter+Donations&amp;currency_code=EUR"
+                                                 IconSource="/FileConverter;component/Resources/PaypalIcon.png" Content="{x:Static project:Resources.DonateButtonTitle}" FontWeight="SemiBold" />
+                            <TextBlock Text="{x:Static project:Resources.DonateDescription}" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}" />
+                        </DockPanel>
 
-                    <DockPanel Grid.Row="1" Grid.Column="0" Margin="0,0,5,0">
-                        <FlowDocumentScrollViewer Margin="5,10,5,10" HorizontalAlignment="Stretch" VerticalAlignment="Top" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" DockPanel.Dock="Top"
-                                                  Document="{Binding UpgradeVersionDescription.ChangeLog, Source={StaticResource Upgrade}, Converter={StaticResource ChangelogToMarkdown}, ConverterParameter=True|}" />
-
-                        <TextBlock Margin="5" DockPanel.Dock="Top" FontSize="14" HorizontalAlignment="Center" 
-                                   Visibility="{Binding DisplaySeeChangeLogLink, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock DockPanel.Dock="Top" Margin="0,0,0,10"
+                                   Visibility="{Binding DisplaySeeChangeLogLink, Mode=OneWay, Converter={StaticResource BoolToVisibility}, ConverterParameter=Collapsed}">
                             <Hyperlink Command="{Binding GetChangeLogContentCommand, Mode=OneWay}"><x:Static Member="project:Resources.SeeChangeLog" /></Hyperlink>
                         </TextBlock>
+
+                        <FlowDocumentScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                                  Document="{Binding UpgradeVersionDescription.ChangeLog, Source={StaticResource Upgrade}, Converter={StaticResource ChangelogToMarkdown}, ConverterParameter=True|}" />
                     </DockPanel>
-
-                    <Image Grid.Row="1" Grid.Column="1" Margin="20,20,20,20" VerticalAlignment="Top" 
-                           Source="{Binding Source=/FileConverter;component/Resources/ApplicationIcon.ico, Converter={StaticResource IcoFileSizeSelector}, ConverterParameter=256}">
-                    </Image>
-
-                    <StackPanel Grid.Row="2" Grid.Column="0" Orientation="Horizontal" HorizontalAlignment="Center" Margin="5">
-                        <Label Content="{x:Static project:Resources.DonateDescription}" VerticalAlignment="Center" FontStyle="Italic"/>
-                        <controls:IconButton Margin="5,0,5,0" Background="#0467B4" Foreground="White" MouseOverBrush="#007AD8" PressedBrush="#0F4199"
-                                      Command="{Binding OpenUrlCommand, Mode=OneWay}" CommandParameter="https://www.paypal.com/cgi-bin/webscr?cmd=_donations&amp;business=3BDWQTYTTA3D8&amp;item_name=File+Converter+Donations&amp;currency_code=EUR"
-                                      IconSource="/FileConverter;component/Resources/PaypalIcon.png" Content="{x:Static project:Resources.DonateButtonTitle}" FontWeight="Bold" FontSize="14" />
-                    </StackPanel>
-
-                    <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,0">
-                        <Button ToolTip="{x:Static project:Resources.GitHubButtonDescription}" Padding="1" Margin="5,0,5,0" 
-                                Command="{Binding OpenUrlCommand, Mode=OneWay}" CommandParameter="https://github.com/Tichau/FileConverter/?from=about"
-                                Style="{DynamicResource TileButton}">
-                            <Button.Content>
-                                <Image Source="/FileConverter;component/Resources/GitHub-Icon.png"></Image>
-                            </Button.Content>
-                        </Button>
-                        <Button ToolTip="{x:Static project:Resources.IssueButtonDescription}" Padding="1" Margin="5,0,5,0" 
-                                Command="{Binding OpenUrlCommand, Mode=OneWay}" CommandParameter="https://github.com/Tichau/FileConverter/issues?from=about"
-                                Style="{DynamicResource TileButton}">
-                            <Button.Content>
-                                <Image Source="/FileConverter;component/Resources/GitHub-Issue-Icon.png"></Image>
-                            </Button.Content>
-                        </Button>
-                        <Button ToolTip="{x:Static project:Resources.DocumentationButtonDescription}" Padding="1" Margin="5,0,5,0" 
-                                Command="{Binding OpenUrlCommand, Mode=OneWay}" CommandParameter="https://github.com/Tichau/FileConverter/wiki?from=about"
-                                Style="{DynamicResource TileButton}">
-                            <Button.Content>
-                                <Image Source="/FileConverter;component/Resources/GitHub-Documentation-Icon.png"></Image>
-                            </Button.Content>
-                        </Button>
-                        <Button ToolTip="{x:Static project:Resources.WebsiteButtonDescription}" Padding="1" Margin="5,0,5,0" 
-                                Command="{Binding OpenUrlCommand, Mode=OneWay}" CommandParameter="https://file-converter.io?from=about"
-                                Style="{DynamicResource TileButton}">
-                            <Button.Content>
-                                <Image Source="/FileConverter;component/Resources/WebSite-Icon.png"></Image>
-                            </Button.Content>
-                        </Button>
-                    </StackPanel>
-
-                    <Label Grid.Row="3" Grid.Column="0" Content="Copyright @ 2026, Adrien Allard. All right reserved." Foreground="{DynamicResource LighterForegroundBrush}" Margin="0,2,0,2"/>
-                </Grid>
+                </Border>
             </TabItem>
         </TabControl>
-
-        <Button Grid.Row="2" Content="{x:Static project:Resources.Save}" HorizontalAlignment="Right" Width="100" Margin="0,4,0,0" 
-                Command="{Binding SaveCommand}" />
-
-    </Grid>
-
+    </DockPanel>
 </Window>

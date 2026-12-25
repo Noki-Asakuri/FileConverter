@@ -20,6 +20,7 @@ namespace FileConverter
         private ObservableCollection<ConversionPreset> conversionPresets = new ObservableCollection<ConversionPreset>();
         private bool checkUpgradeAtStartup = true;
         private CultureInfo applicationLanguage;
+        private ApplicationTheme theme = ApplicationTheme.System;
         private int maximumNumberOfSimultaneousConversions;
         private bool copyFilesInClipboardAfterConversion = false;
         private bool copyStreamsWhenPossible = true;
@@ -114,6 +115,21 @@ namespace FileConverter
                 }
 
                 this.ApplicationLanguage = CultureInfo.GetCultureInfo(value);
+            }
+        }
+
+        [XmlElement]
+        public ApplicationTheme Theme
+        {
+            get
+            {
+                return this.theme;
+            }
+
+            set
+            {
+                this.theme = value;
+                this.OnPropertyChanged();
             }
         }
 

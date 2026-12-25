@@ -97,6 +97,8 @@ namespace FileConverter
 
             if (this.showHelp)
             {
+                ISettingsService settingsService = Ioc.Default.GetRequiredService<ISettingsService>();
+                ThemeManager.Initialize(settingsService.Settings?.Theme ?? ApplicationTheme.System);
                 navigationService.Show(Pages.Help);
                 return;
             }
@@ -406,6 +408,8 @@ namespace FileConverter
                 Application.AskForShutdown();
                 return;
             }
+
+            ThemeManager.Initialize(settingsService.Settings.Theme);
 
             Debug.Assert(Debug.FirstErrorCode == 0, "An error happened during the initialization.");
 

@@ -124,6 +124,33 @@ namespace FileConverter.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Dark.
+        /// </summary>
+        public static string ApplicationThemeDarkName {
+            get {
+                return ResourceManager.GetString("ApplicationThemeDarkName", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Light.
+        /// </summary>
+        public static string ApplicationThemeLightName {
+            get {
+                return ResourceManager.GetString("ApplicationThemeLightName", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Same as Windows.
+        /// </summary>
+        public static string ApplicationThemeSystemName {
+            get {
+                return ResourceManager.GetString("ApplicationThemeSystemName", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to The application will automatically terminate in {0} seconds..
         /// </summary>
         public static string ApplicationWillTerminateInMultipleSeconds {
@@ -1315,6 +1342,15 @@ namespace FileConverter.Properties {
         public static string StringVideoName {
             get {
                 return ResourceManager.GetString("StringVideoName", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Theme.
+        /// </summary>
+        public static string Theme {
+            get {
+                return ResourceManager.GetString("Theme", resourceCulture);
             }
         }
         

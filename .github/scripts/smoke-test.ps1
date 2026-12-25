@@ -35,7 +35,7 @@ Copy-Item $bin "$env:RUNNER_TEMP\queue" -Recurse
 $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 $netstandard = (Get-ChildItem "$env:WINDIR\Microsoft.NET\assembly\GAC_MSIL\netstandard" -Recurse -Filter netstandard.dll | Select-Object -First 1).FullName
 $wpf = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\WPF"
-& $csc -nologo -platform:x64 "-lib:$wpf" "-r:$exe" "-r:$bin\CommunityToolkit.Mvvm.dll" "-r:$netstandard" -r:System.Xaml.dll -r:WindowsBase.dll -r:PresentationCore.dll -r:PresentationFramework.dll "-out:$env:RUNNER_TEMP\queue\queue-test.exe" .github/scripts/queue-test.cs
+& $csc -nologo -platform:x64 "-lib:$wpf" "-r:$exe" "-r:$bin\CommunityToolkit.Mvvm.dll" "-r:$netstandard" -r:System.Xaml.dll -r:WindowsBase.dll -r:PresentationCore.dll -r:PresentationFramework.dll "-out:$env:RUNNER_TEMP\queue\queue-test.exe" (Resolve-Path .github/scripts/queue-test.cs).Path
 if ($LASTEXITCODE -ne 0) { throw 'Can not compile the test of the queue.' }
 Copy-Item "$exe.config" "$env:RUNNER_TEMP\queue\queue-test.exe.config"
 $queueFiles = (New-Item -ItemType Directory "$env:RUNNER_TEMP\queue-files").FullName

@@ -5,6 +5,7 @@ namespace FileConverter.Services
     using System;
     using System.IO;
     using System.Net;
+    using System.Security.Cryptography;
     using System.Text.RegularExpressions;
     using System.Threading.Tasks;
     using System.Xml;
@@ -246,6 +247,8 @@ namespace FileConverter.Services
                     await installerWebClient.DownloadFileTaskAsync(uri, installerPath);
                 }
 
+                this.CheckInstallerFile(installerPath);
+
                 this.UpgradeVersionDescription.InstallerDownloadProgress = 100;
             }
             catch (Exception exception)
@@ -253,11 +256,31 @@ namespace FileConverter.Services
                 this.UpgradeVersionDescription.NeedToUpgrade = false;
                 this.UpgradeVersionDescription.InstallerDownloadProgress = 0;
                 Debug.Log(exception.ToString());
-                Debug.LogError("Failed to download the new File Converter upgrade. You should try again or download it manually.");
+                Debug.LogError(exception is InvalidDataException ?
+                    "The downloaded File Converter upgrade is not the expected file, so it has been deleted. Try again later." :
+                    "Failed to download the new File Converter upgrade. You should try again or download it manually.");
             }
             finally
             {
                 this.UpgradeVersionDescription.InstallerDownloadInProgress = false;
+            }
+        }
+
+        private void CheckInstallerFile(string installerPath)
+        {
+            string hash;
+            using (SHA256 sha256 = SHA256.Create())
+            using (FileStream stream = File.OpenRead(installerPath))
+            {
+                hash = BitConverter.ToString(sha256.ComputeHash(stream)).Replace("-", string.Empty);
+            }
+
+            // A missing hash is an error too: publish.sh always writes it.
+            string expectedHash = this.UpgradeVersionDescription.InstallerSHA256?.Trim();
+            if (!string.Equals(hash, expectedHash, StringComparison.OrdinalIgnoreCase))
+            {
+                File.Delete(installerPath);
+                throw new InvalidDataException($"The SHA-256 of the installer is {hash} instead of '{expectedHash}'.");
             }
         }
 

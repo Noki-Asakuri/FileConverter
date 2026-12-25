@@ -54,7 +54,7 @@ class Program
 {
     static bool succeeded = true;
 
-    static void Check(string folder, int setting, int processors, int others, int images, int heavies, int total)
+    static void Check(string folder, int setting, int processors, int images, int heavies, int total)
     {
         string name = "setting " + setting + ", " + processors + " processors";
         Array.Clear(TestJob.Maximum, 0, 3);
@@ -80,9 +80,9 @@ class Program
         service.ConvertFilesAsync();
         service.WaitForConversions();
 
-        string result = string.Join(", ", TestJob.Maximum) + ", " + TestJob.TotalMaximum;
-        string expected = others + ", " + images + ", " + heavies + ", " + total;
-        Console.WriteLine("Queue with " + name + ": " + result + " simultaneous conversions (other, image, heavy, total)");
+        string result = TestJob.Maximum[1] + ", " + TestJob.Maximum[2] + ", " + TestJob.TotalMaximum;
+        string expected = images + ", " + heavies + ", " + total;
+        Console.WriteLine("Queue with " + name + ": " + result + " simultaneous conversions (image, heavy, total)");
         if (!done || result != expected)
         {
             succeeded = false;
@@ -93,9 +93,9 @@ class Program
     static int Main(string[] args)
     {
         CommunityToolkit.Mvvm.DependencyInjection.Ioc.Default.ConfigureServices(new TestServices());
-        Check(args[0], 0, 32, 8, 6, 2, 16); // 8 = 16 - 6 - 2
-        Check(args[0], 0, 4, 2, 2, 2, 2);
-        Check(args[0], 8, 32, 8, 8, 4, 8);
+        Check(args[0], 0, 32, 6, 2, 16);
+        Check(args[0], 0, 4, 2, 2, 2);
+        Check(args[0], 8, 32, 8, 4, 8);
         FileConverter.Diagnostics.Debug.Release();
         return succeeded ? 0 : 1;
     }

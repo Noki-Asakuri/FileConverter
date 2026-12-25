@@ -64,6 +64,13 @@ jobs:
           if ($missing) { throw "Missing from Installer/Product.wxs: $($missing -join ', ')" }
           Write-Host "All $($dlls.Count) dlls are accounted for."
 
+      # Before the tests: they install other versions. The installer is only published when they succeed.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: FileConverter-setup-unsigned
+          path: Installer/bin/x64/Release/*.msi
+          if-no-files-found: error
+
       - name: Run real conversions
         shell: pwsh
         timeout-minutes: 8
@@ -73,12 +80,6 @@ jobs:
         shell: pwsh
         timeout-minutes: 12
         run: ./.github/scripts/upgrade-test.ps1
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: FileConverter-setup-unsigned
-          path: Installer/bin/x64/Release/*.msi
-          if-no-files-found: error
 
   # Changing the version on the integration branch publishes a release, which is then offered to the installed applications.
   publish:

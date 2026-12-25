@@ -1,4 +1,4 @@
-"""Remove the part between two times (in seconds) of a video, by editing the track rather than the frames like some video editors.
+"""Remove the part between two times (in seconds) of the first track, by editing the track rather than the frames like some video editors.
 
 Usage: cut-video.py input.mov output.mov start end. The moov box must be at the end of the file.
 """
@@ -36,8 +36,9 @@ size, = struct.unpack('>I', data[edits:edits + 4])
 duration, first = struct.unpack('>Ii', data[edits + 16:edits + 24])
 
 entries = struct.pack('>IiI', int(start * movie), first, 0x10000)
-entries += struct.pack('>IiI', duration - int(end * movie), first + int(end * media), 0x10000)
-box = struct.pack('>I4sII', 16 + len(entries), b'elst', 0, 2) + entries
+if duration > int(end * movie):
+    entries += struct.pack('>IiI', duration - int(end * movie), first + int(end * media), 0x10000)
+box = struct.pack('>I4sII', 16 + len(entries), b'elst', 0, len(entries) // 12) + entries
 data[edits:edits + size] = box
 for parent in parents:
     old, = struct.unpack('>I', data[parent:parent + 4])

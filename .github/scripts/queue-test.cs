@@ -28,6 +28,7 @@ class TestJob : ConversionJob
     public static readonly int[] Running = new int[3];
     public static readonly int[] Maximum = new int[3];
     public static int TotalMaximum;
+    public static int Duration;
     private readonly ConversionJobCategory category;
 
     public TestJob(ConversionJobCategory category, string path) : base(new ConversionPreset("Test", OutputType.Png, "jpg"), path) { this.category = category; }
@@ -44,7 +45,7 @@ class TestJob : ConversionJob
             TotalMaximum = Math.Max(TotalMaximum, Running[0] + Running[1] + Running[2]);
         }
 
-        Thread.Sleep(1500);
+        Thread.Sleep(Duration);
         File.WriteAllText(this.OutputFilePath, "test");
         lock (Running) { Running[index]--; }
     }
@@ -59,6 +60,7 @@ class Program
         string name = "setting " + setting + ", " + processors + " processors";
         Array.Clear(TestJob.Maximum, 0, 3);
         TestJob.TotalMaximum = 0;
+        TestJob.Duration = 1000 + total * 200; // Enough to start all the simultaneous conversions on a slow machine.
         TestSettings settings = new TestSettings();
         settings.Settings.MaximumNumberOfSimultaneousConversions = setting;
         ConversionService service = (ConversionService)Activator.CreateInstance(

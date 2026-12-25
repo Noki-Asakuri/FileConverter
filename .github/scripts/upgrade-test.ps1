@@ -8,6 +8,7 @@ Download 'https://github.com/Tichau/FileConverter/releases/download/v2.2/FileCon
 $broken = "$env:RUNNER_TEMP\FileConverter-2.3.msi"
 Download 'https://github.com/Noki-Asakuri/FileConverter/releases/download/v2.3/FileConverter-2.3-x64-setup.msi' $broken
 if ((Get-FileHash $old).Hash -ne '78bb9755b35a94e59a72f299b6b63b5da472deb5c2b03ce016e5fe9f116a3554') { throw 'Unexpected installer for the version 2.2.' }
+if ((Get-FileHash $broken).Hash -ne '4257b907bae9a1d39d5982b7e1d964c668557c83dd507ed03e43654a63709cad') { throw 'Unexpected installer for the version 2.3.' }
 $new = (Get-Item 'Installer/bin/x64/Release/*.msi').FullName
 
 function Install($msi) {

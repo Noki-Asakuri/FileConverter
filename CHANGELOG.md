@@ -5,9 +5,10 @@
 - New: Faster conversion of pdf and Office documents to images, with less memory used for the long documents.
 - New: Copy the video instead of encoding it again when only the container changes, like mkv to mp4 (inspired by FileConverter++). The file can be larger; it can be disabled in the settings.
 - New: The number of simultaneous conversions is automatic by default (at most 6 images, and 2 videos or Office documents).
-- New: Faster scaling of the jpeg images.
+- New: Faster conversion of the jpeg images scaled to 50% or less.
+- New: The downloaded upgrades are only installed when they match the published version.
 - Fixes: All the conversions blocked by a pdf document that can't be read: only this document fails, after 60 seconds.
-- Fixes: Files missing after an upgrade from the version 2.2 (images can't be converted, languages). Installing this version repairs it.
+- Fixes: Files missing after an upgrade from the version 2.2 (images can't be converted). Installing this version repairs it.
 
 ## Version 2.3
 

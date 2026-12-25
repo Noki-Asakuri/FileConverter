@@ -89,6 +89,10 @@ Copy-Item "$dir\movie.mkv" "$dir\encoded.mkv"
 & "$bin\ffmpeg.exe" -v error -ss 5.5 -i "$dir\source.mov" -c copy "$dir\trimmed.mov"
 python .github/scripts/cut-video.py "$dir\source.mov" "$dir\cut.mov" 5 5.1
 if ($LASTEXITCODE -ne 0) { throw 'Can not cut the video.' }
+# Only the video track is trimmed: the duration of the file is still the one of the sound.
+& "$bin\ffmpeg.exe" -v error -i "$dir\source.mov" -f lavfi -i sine=d=11 -c:v copy -c:a aac "$dir\with-sound.mov"
+python .github/scripts/cut-video.py "$dir\with-sound.mov" "$dir\trimmed-track.mov" 4 11
+if ($LASTEXITCODE -ne 0) { throw 'Can not trim the video.' }
 & "$bin\ffmpeg.exe" -v error -i "$dir\source.mov" -c copy -bsf:v h264_mp4toannexb "$dir\unordered.avi"
 & "$bin\ffmpeg.exe" -v error -display_rotation 90 -i "$dir\source.mov" -c copy "$dir\rotated.mov"
 # A video whose end is missing.
@@ -137,6 +141,8 @@ $truncated = Convert-File 'ToMp4' 'truncated.mkv'
 $videos = @(
     @{ Process = Convert-File 'VideoToMkv' 'trimmed.mov'; Output = 'trimmed.mkv'; Frames = 165 }
     @{ Process = Convert-File 'VideoToMp4' 'trimmed.mov'; Output = 'trimmed.mp4'; Frames = 165; Complete = $true }
+    @{ Process = Convert-File 'VideoToMp4' 'trimmed-track.mov'; Output = 'trimmed-track.mp4'; Frames = 120 }
+    @{ Process = Convert-File 'VideoToMp4' 'with-sound.mov'; Output = 'with-sound.mp4'; Frames = 330; Copied = $true }
     @{ Process = Convert-File 'VideoToMp4' 'cut.mov'; Output = 'cut.mp4'; Frames = 327 }
     @{ Process = Convert-File 'VideoToMp4' 'unordered.avi'; Output = 'unordered.mp4'; Frames = 330 }
     @{ Process = Convert-File 'VideoToMkv' 'rotated.mov'; Output = 'rotated.mkv'; Frames = 330; Size = '240x320' }

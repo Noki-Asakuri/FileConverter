@@ -43,7 +43,7 @@ namespace FileConverter.ConversionJobs
             string blocker = this.ComputeStreamCopyArguments(description, out string encoderArgs);
             if (blocker == null && this.State != ConversionState.Failed && this.HasHiddenParts())
             {
-                blocker = "some parts of the video are hidden (trimmed clip), a copy would still contain them";
+                blocker = "some parts of the video could be hidden (trimmed clip), a copy would still contain them";
             }
 
             if (this.State == ConversionState.Failed)
@@ -119,8 +119,7 @@ namespace FileConverter.ConversionJobs
         }
 
         /// <summary>
-        /// The mov files can be trimmed without removing anything from the file: compare the duration of the video with the duration
-        /// of its content.
+        /// The mov files can be trimmed without removing anything from the file.
         /// </summary>
         private bool HasHiddenParts()
         {
@@ -130,11 +129,15 @@ namespace FileConverter.ConversionJobs
                 return false;
             }
 
-            TimeSpan contentDuration = TimeSpan.Zero;
-            this.RunFFMPEG($"-hide_banner -ignore_editlist 1 -i \"{this.InputFilePath}\"", line => this.TryParseDuration(line, ref contentDuration));
-
-            // There is a difference of some frames when nothing is hidden.
-            return Math.Abs((contentDuration - this.fileDuration).TotalSeconds) > 0.2;
+            try
+            {
+                return EditListReader.HasEditedTrack(this.InputFilePath);
+            }
+            catch (Exception exception)
+            {
+                Diagnostics.Debug.Log($"Can't check whether the video is trimmed: {exception.Message}");
+                return true;
+            }
         }
 
         private bool CanCopyStreams()

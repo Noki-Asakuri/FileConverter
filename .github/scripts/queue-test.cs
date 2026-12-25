@@ -71,7 +71,7 @@ class Program
         // The limited conversions are first: they should not prevent the other ones from starting.
         for (int category = 2; category >= 0; category--)
         {
-            for (int index = 0; index < (category == 2 ? 4 : 18); index++)
+            for (int index = 0; index < (category == 2 ? 4 : Math.Min(18, total * 2 + 2)); index++)
             {
                 string path = Path.Combine(folder, setting + "-" + processors + "-" + category + "-" + index + ".jpg");
                 File.WriteAllText(path, "test");
@@ -95,9 +95,14 @@ class Program
     static int Main(string[] args)
     {
         CommunityToolkit.Mvvm.DependencyInjection.Ioc.Default.ConfigureServices(new TestServices());
-        Check(args[0], 0, 32, 6, 2, 16);
-        Check(args[0], 0, 4, 2, 2, 2);
-        Check(args[0], 8, 32, 8, 4, 8);
+        switch (args[1])
+        {
+            case "0": Check(args[0], 0, 32, 6, 2, 16); break;
+            case "1": Check(args[0], 0, 4, 2, 2, 2); break;
+            case "2": Check(args[0], 8, 32, 8, 4, 8); break;
+            default: throw new ArgumentException("Unknown test: " + args[1]);
+        }
+
         FileConverter.Diagnostics.Debug.Release();
         return succeeded ? 0 : 1;
     }

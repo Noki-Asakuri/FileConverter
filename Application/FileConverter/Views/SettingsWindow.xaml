@@ -146,6 +146,10 @@
 
                             <TreeView x:Name="InputTypesTreeView" ItemsSource="{Binding InputCategories}" >
                                 <TreeView.Resources>
+                                    <!-- Use the text color of the row: it changes when the row is selected. -->
+                                    <Style TargetType="{x:Type CheckBox}" BasedOn="{StaticResource {x:Type CheckBox}}">
+                                        <Setter Property="Foreground" Value="{Binding (TextElement.Foreground), RelativeSource={RelativeSource AncestorType=ContentPresenter}}" />
+                                    </Style>
                                     <HierarchicalDataTemplate DataType="{x:Type viewModels:InputExtensionCategory}" ItemsSource="{Binding InputExtensions}">
                                         <CheckBox Margin="4" IsThreeState="True"
                                                   Content="{Binding Name, Converter={StaticResource ObjectToLocalizedString}}"
@@ -158,9 +162,14 @@
                                             <CheckBox.Style>
                                                 <Style TargetType="{x:Type CheckBox}" BasedOn="{StaticResource {x:Type CheckBox}}">
                                                     <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding IsAvailable}" Value="False">
+                                                        <!-- High contrast has no error color, and this one would be unreadable on a selected row. -->
+                                                        <MultiDataTrigger>
+                                                            <MultiDataTrigger.Conditions>
+                                                                <Condition Binding="{Binding IsAvailable}" Value="False" />
+                                                                <Condition Binding="{Binding Path=(SystemParameters.HighContrast)}" Value="False" />
+                                                            </MultiDataTrigger.Conditions>
                                                             <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
-                                                        </DataTrigger>
+                                                        </MultiDataTrigger>
                                                     </Style.Triggers>
                                                 </Style>
                                             </CheckBox.Style>

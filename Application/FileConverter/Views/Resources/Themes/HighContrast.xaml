@@ -25,4 +25,8 @@
     <SolidColorBrush x:Key="ErrorBrush" Color="{x:Static SystemColors.WindowTextColor}" />
     <SolidColorBrush x:Key="ErrorBackgroundBrush" Color="{x:Static SystemColors.WindowColor}" />
 
+    <!-- Used by the default templates of WPF. -->
+    <SolidColorBrush x:Key="{x:Static SystemColors.ControlBrushKey}" Color="{x:Static SystemColors.ControlColor}" />
+    <SolidColorBrush x:Key="{x:Static SystemColors.GrayTextBrushKey}" Color="{x:Static SystemColors.GrayTextColor}" />
+
 </ResourceDictionary>

@@ -136,6 +136,7 @@ $encoded = Convert-File 'LowQuality' 'encoded.mkv'
 $truncated = Convert-File 'ToMp4' 'truncated.mkv'
 $videos = @(
     @{ Process = Convert-File 'VideoToMkv' 'trimmed.mov'; Output = 'trimmed.mkv'; Frames = 165 }
+    @{ Process = Convert-File 'VideoToMp4' 'trimmed.mov'; Output = 'trimmed.mp4'; Frames = 165; Complete = $true }
     @{ Process = Convert-File 'VideoToMp4' 'cut.mov'; Output = 'cut.mp4'; Frames = 327 }
     @{ Process = Convert-File 'VideoToMp4' 'unordered.avi'; Output = 'unordered.mp4'; Frames = 330 }
     @{ Process = Convert-File 'VideoToMkv' 'rotated.mov'; Output = 'rotated.mkv'; Frames = 330; Size = '240x320' }
@@ -221,6 +222,11 @@ foreach ($video in $videos) {
     $times = @([regex]::Matches($info, 'pts_time:\s*([\d.]+)') | ForEach-Object { [double]$_.Groups[1].Value })
     $ordered = -not (1..($times.Count - 1) | Where-Object { $times[$_] -le $times[$_ - 1] })
     if ([Math]::Abs($times.Count - $video.Frames) -gt 3 -or -not $ordered) { $errors += "$($video.Output) has $($times.Count) frames instead of $($video.Frames) (ordered: $ordered)." }
+    if ($video.Complete) {
+        # The removed part should not be in the file, even hidden.
+        $content = & "$bin\ffmpeg.exe" -hide_banner -ignore_editlist 1 -i "$dir\$($video.Output)" -f null - 2>&1 | Out-String
+        if ($content -notmatch 'Duration: 00:00:05') { $errors += "$($video.Output) still contains the removed part of the video." }
+    }
     if ($video.Size -and $info -notmatch $video.Size) { $errors += "$($video.Output) has not the expected size ($($video.Size))." }
 }
 

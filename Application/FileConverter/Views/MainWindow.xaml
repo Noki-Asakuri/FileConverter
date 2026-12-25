@@ -8,6 +8,7 @@
         xmlns:controls="clr-namespace:FileConverter.Controls"
         xmlns:behaviors="http://schemas.microsoft.com/xaml/behaviors"
         mc:Ignorable="d" x:Class="FileConverter.Views.MainWindow"
+        Style="{StaticResource WindowStyle}"
         Height="500" Width="950" MinHeight="480" MinWidth="640" WindowStartupLocation="CenterScreen" Icon="/FileConverter;component/Resources/ApplicationIcon.ico"
         DataContext="{Binding Main, Source={StaticResource Locator}}">
     <behaviors:Interaction.Triggers>
@@ -28,39 +29,27 @@
             ProgressValue="{Binding ConversionJobs, Converter={StaticResource ConversionJobsToProgressValue}}" />
     </Window.TaskbarItemInfo>
 
-    <Grid Margin="10">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="64" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
-
-        <Grid Grid.Row="0">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="64" />
-                <ColumnDefinition Width="64" />
-            </Grid.ColumnDefinitions>
-
-            <DockPanel Grid.Column="0">
-                <Label Content="{x:Static project:Resources.ConversionQueueTitle}" VerticalAlignment="Center" FontSize="18" FontWeight="Bold"/>
-                <Label Content="{Binding InformationMessage}" VerticalAlignment="Center" FontSize="13.333" HorizontalAlignment="Right"/>
-            </DockPanel>
-            <Button Grid.Column="1" Margin="3" Command="{Binding ShowDiagnosticsCommand}" ToolTip="{x:Static project:Resources.DiagnosticsButtonTooltip}" Style="{StaticResource TileButton}">
-                <Image HorizontalAlignment="Left" Height="48" Width="48" VerticalAlignment="Top" Source="/Resources/LogIcon.png" />
+    <DockPanel Margin="20,12,20,0">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+            <Button DockPanel.Dock="Right" Command="{Binding ShowSettingsCommand}" ToolTip="{x:Static project:Resources.SettingsButtonTooltip}" Style="{StaticResource ToolButton}">
+                <controls:Icon Data="{StaticResource SettingsIcon}" />
             </Button>
-            <Button Grid.Column="2" Margin="3" Command="{Binding ShowSettingsCommand}" ToolTip="{x:Static project:Resources.SettingsButtonTooltip}" Style="{StaticResource TileButton}">
-                <Image HorizontalAlignment="Left" Height="48" Width="48" VerticalAlignment="Top" Source="/Resources/SettingsIcon.ico" />
+            <Button DockPanel.Dock="Right" Margin="0,0,4,0" Command="{Binding ShowDiagnosticsCommand}" ToolTip="{x:Static project:Resources.DiagnosticsButtonTooltip}" Style="{StaticResource ToolButton}">
+                <controls:Icon Data="{StaticResource DocumentIcon}" />
             </Button>
-        </Grid>
+            <TextBlock DockPanel.Dock="Left" Text="{x:Static project:Resources.ConversionQueueTitle}" Style="{StaticResource TitleText}" />
+            <TextBlock Text="{Binding InformationMessage}" Foreground="{DynamicResource SecondaryTextBrush}" Margin="20,0" VerticalAlignment="Center" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" />
+        </DockPanel>
 
-        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" CanContentScroll="True">
-            <ItemsControl ItemsSource="{Binding ConversionJobs}">
+        <!-- The scroll bar is displayed in the margin of the window. -->
+        <ScrollViewer Margin="0,0,-16,0" Padding="0,0,16,12" VerticalScrollBarVisibility="Auto">
+            <ItemsControl ItemsSource="{Binding ConversionJobs}" Focusable="False">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <controls:ConversionJobControl Margin="5"></controls:ConversionJobControl>
+                        <controls:ConversionJobControl Margin="0,0,0,8" />
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
         </ScrollViewer>
-    </Grid>
+    </DockPanel>
 </Window>

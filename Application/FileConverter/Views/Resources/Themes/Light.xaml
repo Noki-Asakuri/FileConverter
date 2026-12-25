@@ -1,0 +1,32 @@
+﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Light theme. Every theme must define the same keys. -->
+
+    <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#F3F5F8" />
+    <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="HoverBrush" Color="#EBEFF4" />
+    <SolidColorBrush x:Key="PressedBrush" Color="#DFE5EC" />
+    <SolidColorBrush x:Key="DividerBrush" Color="#DEE3E9" />
+    <SolidColorBrush x:Key="ControlBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="ControlBorderBrush" Color="#87929D" />
+    <SolidColorBrush x:Key="TextBrush" Color="#1B2126" />
+    <SolidColorBrush x:Key="SecondaryTextBrush" Color="#56616C" />
+    <SolidColorBrush x:Key="AccentBrush" Color="#0171BB" />
+    <SolidColorBrush x:Key="AccentHoverBrush" Color="#00629F" />
+    <SolidColorBrush x:Key="AccentPressedBrush" Color="#004B82" />
+    <SolidColorBrush x:Key="OnAccentBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="AccentTextBrush" Color="#00609F" />
+    <SolidColorBrush x:Key="SelectionBrush" Color="#DCEDF9" />
+    <SolidColorBrush x:Key="SelectionTextBrush" Color="#074078" />
+    <SolidColorBrush x:Key="InfoBackgroundBrush" Color="#E3F0FA" />
+    <SolidColorBrush x:Key="SuccessBrush" Color="#0B7A5A" />
+    <SolidColorBrush x:Key="SuccessBackgroundBrush" Color="#DFF5ED" />
+    <SolidColorBrush x:Key="ErrorBrush" Color="#C42B1C" />
+    <SolidColorBrush x:Key="ErrorBackgroundBrush" Color="#FDE8E6" />
+
+    <!-- Used by the default templates of WPF: corner between the scroll bars, and disabled text. -->
+    <SolidColorBrush x:Key="{x:Static SystemColors.ControlBrushKey}" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="{x:Static SystemColors.GrayTextBrushKey}" Color="#8A949E" />
+
+</ResourceDictionary>

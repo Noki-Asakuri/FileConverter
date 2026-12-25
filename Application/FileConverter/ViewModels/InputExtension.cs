@@ -1,9 +1,7 @@
-// <copyright file="InputExtension.cs" company="AAllard">License: http://www.gnu.org/licenses/gpl.html GPL version 3.</copyright>
+﻿// <copyright file="InputExtension.cs" company="AAllard">License: http://www.gnu.org/licenses/gpl.html GPL version 3.</copyright>
 
 namespace FileConverter.ViewModels
 {
-    using System.Windows.Media;
-
     using CommunityToolkit.Mvvm.ComponentModel;
     using CommunityToolkit.Mvvm.DependencyInjection;
 
@@ -11,11 +9,8 @@ namespace FileConverter.ViewModels
 
     public class InputExtension : ObservableObject
     {
-        private readonly Brush defaultBrush = new SolidColorBrush(Color.FromRgb(0, 0, 0));
-        private readonly Brush errorBrush = new SolidColorBrush(Color.FromRgb(255, 65, 0));
-
         private string name;
-        private Brush foregroundBrush;
+        private bool isAvailable;
         private string toolTip;
 
         public InputExtension(string name)
@@ -24,14 +19,9 @@ namespace FileConverter.ViewModels
 
             ConversionJob_Office.ApplicationName officeApplication = Helpers.GetOfficeApplicationCompatibleWithExtension(name);
 
-            if (officeApplication == ConversionJob_Office.ApplicationName.None || Helpers.IsMicrosoftOfficeApplicationAvailable(officeApplication))
-            {
-                this.ForegroundBrush = this.defaultBrush;
-            }
-            else
-            {
-                this.ForegroundBrush = this.errorBrush;
-                switch (officeApplication)
+            this.IsAvailable = officeApplication == ConversionJob_Office.ApplicationName.None || Helpers.IsMicrosoftOfficeApplicationAvailable(officeApplication);
+            if (!this.IsAvailable)
+            {                switch (officeApplication)
                 {
                     case ConversionJob_Office.ApplicationName.Word:
                         this.ToolTip = Properties.Resources.ErrorMicrosoftWordIsNotAvailable;
@@ -59,17 +49,19 @@ namespace FileConverter.ViewModels
             }
         }
 
-        public Brush ForegroundBrush
+        /// <summary>
+        /// Gets a value indicating whether the application needed to convert this type of file is installed.
+        /// </summary>
+        public bool IsAvailable
         {
-            get => this.foregroundBrush;
+            get => this.isAvailable;
 
-            set
+            private set
             {
-                this.foregroundBrush = value;
+                this.isAvailable = value;
                 this.OnPropertyChanged();
             }
         }
-
         public string ToolTip
         {
             get => this.toolTip;

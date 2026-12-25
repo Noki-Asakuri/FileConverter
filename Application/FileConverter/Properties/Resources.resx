@@ -619,4 +619,16 @@ use maj for uppercase version</value>
   <data name="HardwareAccelerationModeVulkanName" xml:space="preserve">
     <value>Vulkan</value>
   </data>
+  <data name="ApplicationThemeDarkName" xml:space="preserve">
+    <value>Dark</value>
+  </data>
+  <data name="ApplicationThemeLightName" xml:space="preserve">
+    <value>Light</value>
+  </data>
+  <data name="ApplicationThemeSystemName" xml:space="preserve">
+    <value>Same as Windows</value>
+  </data>
+  <data name="Theme" xml:space="preserve">
+    <value>Theme</value>
+  </data>
 </root>

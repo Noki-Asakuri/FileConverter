@@ -1,0 +1,21 @@
+﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Outlines displayed by controls:Icon, drawn on a 24x24 grid. -->
+
+    <Geometry x:Key="AddIcon">M 12,5 V 19 M 5,12 H 19</Geometry>
+    <Geometry x:Key="AlertIcon">M 12,5 V 13.5 M 12,18 V 18.2</Geometry>
+    <Geometry x:Key="CheckIcon">M 5,12.5 L 9.5,17 L 19,7</Geometry>
+    <Geometry x:Key="ConvertIcon">M 4,12 A 8,8 0 0 1 18,6.7 M 18,3 V 7 H 14 M 20,12 A 8,8 0 0 1 6,17.3 M 6,21 V 17 H 10</Geometry>
+    <Geometry x:Key="CloseIcon">M 6,6 L 18,18 M 18,6 L 6,18</Geometry>
+    <Geometry x:Key="DeleteIcon">M 4,7 H 20 M 9,7 V 4 H 15 V 7 M 6,7 L 7,20 H 17 L 18,7 M 10,11 V 16 M 14,11 V 16</Geometry>
+    <Geometry x:Key="DocumentIcon">M 6,3 H 14 L 18,7 V 21 H 6 Z M 14,3 V 7 H 18 M 9,12 H 15 M 9,16 H 15</Geometry>
+    <Geometry x:Key="DownloadIcon">M 12,4 V 15 M 7.5,10.5 L 12,15 L 16.5,10.5 M 4,16 V 20 H 20 V 16</Geometry>
+    <Geometry x:Key="DuplicateIcon">M 9,9 H 20 V 20 H 9 Z M 6,15 H 4 V 4 H 15 V 6</Geometry>
+    <Geometry x:Key="ExportIcon">M 12,15 V 4 M 7.5,8.5 L 12,4 L 16.5,8.5 M 4,16 V 20 H 20 V 16</Geometry>
+    <Geometry x:Key="FolderIcon">M 3,19 V 5 H 9 L 11,7 H 21 V 19 Z</Geometry>
+    <Geometry x:Key="NewFolderIcon">M 3,19 V 5 H 9 L 11,7 H 21 V 19 Z M 12,10 V 16 M 9,13 H 15</Geometry>
+    <Geometry x:Key="PendingIcon">M 3,12 A 9,9 0 1 1 21,12 A 9,9 0 1 1 3,12 M 12,7 V 12 L 15,14</Geometry>
+    <Geometry x:Key="SettingsIcon">M 4,7 H 13 M 17,7 H 20 M 13,7 A 2,2 0 1 1 17,7 A 2,2 0 1 1 13,7 M 4,17 H 7 M 11,17 H 20 M 7,17 A 2,2 0 1 1 11,17 A 2,2 0 1 1 7,17</Geometry>
+
+</ResourceDictionary>

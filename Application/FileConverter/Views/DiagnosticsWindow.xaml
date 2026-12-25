@@ -8,6 +8,7 @@
         xmlns:local="clr-namespace:FileConverter"
         xmlns:behaviors="http://schemas.microsoft.com/xaml/behaviors"
         mc:Ignorable="d"
+        Style="{StaticResource WindowStyle}"
         Height="600" Width="800" Icon="/FileConverter;component/Resources/ApplicationIcon.ico"
         DataContext="{Binding Diagnostics, Source={StaticResource Locator}}">
     <behaviors:Interaction.Triggers>
@@ -18,23 +19,10 @@
     <Window.Title>
         <Binding Converter="{StaticResource ApplicationVersionToApplicationName}" Mode="OneWay" Path="(local:Application.ApplicationVersion)"/>
     </Window.Title>
-    <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="60" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
+    <DockPanel Margin="20,12,20,20">
+        <TextBlock DockPanel.Dock="Top" Text="{x:Static project:Resources.Diagnostics}" Style="{StaticResource TitleText}" Margin="0,0,0,12" />
 
-        <Grid Grid.Row="0">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="60" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-
-            <Image Grid.Column="0" Height="48" Width="48" HorizontalAlignment="Center" VerticalAlignment="Center" Source="/Resources/LogIcon.png" />
-            <Label Grid.Column="1" Content="{x:Static project:Resources.Diagnostics}" VerticalAlignment="Center" FontSize="18" FontWeight="Bold" />
-        </Grid>
-
-        <TabControl Grid.Row="1" Margin="5" ItemsSource="{Binding Path=(diagnostics:Debug.Data), Mode=OneWay}">
+        <TabControl ItemsSource="{Binding Path=(diagnostics:Debug.Data), Mode=OneWay}">
             <TabControl.ItemTemplate>
                 <DataTemplate>
                     <TextBlock Text="{Binding Name}"/>
@@ -42,13 +30,13 @@
             </TabControl.ItemTemplate>
             <TabControl.ContentTemplate>
                 <DataTemplate DataType="{x:Type diagnostics:DiagnosticsData}">
-                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" CanContentScroll="True">
-                        <TextBox TextWrapping="NoWrap" FontFamily="Consolas" IsReadOnly="True"
-                                   ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.CanContentScroll="False"
-                                   Text="{Binding Content, Mode=OneWay}" />
-                    </ScrollViewer>
+                    <Border Style="{StaticResource Card}" Padding="4">
+                        <TextBox TextWrapping="NoWrap" FontFamily="Consolas" IsReadOnly="True" Background="Transparent" BorderThickness="0" VerticalContentAlignment="Top"
+                                 HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+                                 Text="{Binding Content, Mode=OneWay}" />
+                    </Border>
                 </DataTemplate>
             </TabControl.ContentTemplate>
         </TabControl>
-    </Grid>
+    </DockPanel>
 </Window>

@@ -2,6 +2,7 @@
 
 namespace FileConverter.Views
 {
+    using System;
     using System.ComponentModel;
     using System.Windows;
     using System.Windows.Controls;
@@ -31,6 +32,10 @@ namespace FileConverter.Views
         public SettingsWindow()
         {
             this.InitializeComponent();
+
+            // On small or scaled screens, a centered window larger than the screen has its title bar out of reach.
+            this.Width = Math.Min(this.Width, SystemParameters.WorkArea.Width);
+            this.Height = Math.Min(this.Height, SystemParameters.WorkArea.Height);
 
             SettingsViewModel settingsViewModel = this.DataContext as SettingsViewModel;
             settingsViewModel.OnPresetCreated += this.SettingsWindow_OnPresetCreated;

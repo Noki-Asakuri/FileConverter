@@ -11,7 +11,9 @@
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
-                <ResourceDictionary Source="Views/Resources/Colors.xaml"/>
+                <!-- Default colors: ThemeManager adds the ones of the current theme. -->
+                <ResourceDictionary Source="Views/Resources/Themes/Light.xaml"/>
+                <ResourceDictionary Source="Views/Resources/Icons.xaml"/>
                 <ResourceDictionary Source="Views/Resources/CustomStyles.xaml"/>
             </ResourceDictionary.MergedDictionaries>
 
@@ -25,8 +27,8 @@
                     <Style TargetType="FlowDocument">
                         <Setter Property="FontFamily" Value="Segoe UI" />
                         <Setter Property="TextAlignment" Value="Left" />
-                        <Setter Property="Foreground" Value="{DynamicResource Markdown_ForegroundBrush}" />
-                        <Setter Property="Background" Value="{DynamicResource Markdown_BackgroundBrush}" />
+                        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                        <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
                         <Setter Property="LineHeight" Value="9"/>
                         <Setter Property="FontSize" Value="13" />
                     </Style>
@@ -35,21 +37,21 @@
                 <xaml:Markdown.Heading1Style>
                     <Style TargetType="Paragraph">
                         <Setter Property="FontSize" Value="24" />
-                        <Setter Property="Foreground" Value="{DynamicResource Markdown_Heading1ForegroundBrush}" />
+                        <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
                     </Style>
                 </xaml:Markdown.Heading1Style>
 
                 <xaml:Markdown.Heading2Style>
                     <Style TargetType="Paragraph">
                         <Setter Property="FontSize" Value="20" />
-                        <Setter Property="Foreground" Value="{DynamicResource Markdown_Heading2ForegroundBrush}" />
+                        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
                     </Style>
                 </xaml:Markdown.Heading2Style>
 
                 <xaml:Markdown.Heading3Style>
                     <Style TargetType="Paragraph">
                         <Setter Property="FontSize" Value="20" />
-                        <Setter Property="Foreground" Value="{DynamicResource Markdown_Heading3ForegroundBrush}" />
+                        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
                     </Style>
                 </xaml:Markdown.Heading3Style>
             </xaml:Markdown>
@@ -64,7 +66,7 @@
                 <generic:BoolToVisibility/>
             </generic:ValueConverterGroup>
 
-            <valueConverters:ConversionStateToBrush x:Key="ConversionStateToBrush" />
+            <valueConverters:PathToFileName x:Key="PathToFileName" />
             <valueConverters:ConversionJobToEstimatedRemainingDuration x:Key="ConversionJobToEstimatedRemainingDuration" />
 
             <generic:ValueConverterGroup x:Key="ChangelogToMarkdown">

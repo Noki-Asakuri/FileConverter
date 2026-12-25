@@ -7,7 +7,8 @@
         xmlns:project="clr-namespace:FileConverter.Properties"
         xmlns:gif="http://wpfanimatedgif.codeplex.com"
         xmlns:behaviors="http://schemas.microsoft.com/xaml/behaviors"
-        mc:Ignorable="d" Icon="/FileConverter;component/Resources/ApplicationIcon.ico" WindowStartupLocation="CenterScreen" WindowStyle="ToolWindow" ResizeMode="NoResize" 
+        mc:Ignorable="d" Icon="/FileConverter;component/Resources/ApplicationIcon.ico" WindowStartupLocation="CenterScreen" ResizeMode="NoResize"
+        Style="{StaticResource WindowStyle}"
         Width="1000" Height="880"
         DataContext="{Binding Help, Source={StaticResource Locator}}">
     <behaviors:Interaction.Triggers>
@@ -15,18 +16,16 @@
             <behaviors:InvokeCommandAction Command="{Binding CloseCommand}" PassEventArgsToCommand="True" />
         </behaviors:EventTrigger>
     </behaviors:Interaction.Triggers>
-    <Window.Resources>
-    </Window.Resources>
     <Window.Title>
         <Binding Converter="{StaticResource ApplicationVersionToApplicationName}" Mode="OneWay" Path="(fileConverter:Application.ApplicationVersion)"/>
     </Window.Title>
-    <StackPanel Margin="5" VerticalAlignment="Center">
-        <TextBlock Margin="0,0,0,4"  Text="{x:Static project:Resources.FileConverterStartHelp1}" TextWrapping="Wrap" FontWeight="Bold" FontSize="13.333"/>
-        <TextBlock Text="{x:Static project:Resources.FileConverterStartHelp2}" TextWrapping="Wrap"/>
-        <TextBlock Text="{x:Static project:Resources.FileConverterStartHelp3}" TextWrapping="Wrap" />
-        <Image Margin="0,7,0,7" HorizontalAlignment="Left" Height="Auto" VerticalAlignment="Top" Width="Auto" 
-               gif:ImageBehavior.AnimatedSource="/FileConverter;component/Resources/FileConverterUsage.gif"
-               Stretch="Fill"/>
-        <Button Content="{x:Static project:Resources.Ok}" Height="28" Command="{Binding CloseCommand}"/>
-    </StackPanel>
+    <DockPanel Margin="20,12,20,20">
+        <TextBlock DockPanel.Dock="Top" Text="{x:Static project:Resources.FileConverterStartHelp1}" TextWrapping="Wrap" FontWeight="SemiBold" FontSize="18" Margin="0,0,0,8" />
+        <TextBlock DockPanel.Dock="Top" Text="{x:Static project:Resources.FileConverterStartHelp2}" TextWrapping="Wrap" />
+        <TextBlock DockPanel.Dock="Top" Text="{x:Static project:Resources.FileConverterStartHelp3}" TextWrapping="Wrap" />
+        <Button DockPanel.Dock="Bottom" Content="{x:Static project:Resources.Ok}" HorizontalAlignment="Right" MinWidth="110" Command="{Binding CloseCommand}" Style="{StaticResource PrimaryButton}" />
+        <Border Style="{StaticResource Card}" Margin="0,14" Padding="8">
+            <Image gif:ImageBehavior.AnimatedSource="/FileConverter;component/Resources/FileConverterUsage.gif" Stretch="Uniform" StretchDirection="DownOnly" />
+        </Border>
+    </DockPanel>
 </Window>

@@ -104,9 +104,11 @@
       <SubType>Designer</SubType>
     </ApplicationDefinition>
     <Compile Include="ApplicationTerminateArgs.cs" />
+    <Compile Include="ApplicationTheme.cs" />
     <Compile Include="Controls\ConversionJobControl.xaml.cs">
       <DependentUpon>ConversionJobControl.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Controls\Icon.cs" />
     <Compile Include="Controls\IconButton.cs" />
     <Compile Include="Controls\EncodingQualitySliderControl.xaml.cs">
       <DependentUpon>EncodingQualitySliderControl.xaml</DependentUpon>
@@ -166,6 +168,7 @@
     <Compile Include="ValueConverters\ConversionSettingsRelevant.cs" />
     <Compile Include="ValueConverters\Generic\IcoFileSizeSelectorConverter.cs" />
     <Compile Include="ValueConverters\OutputTypeEnumToViewModel.cs" />
+    <Compile Include="ValueConverters\PathToFileName.cs" />
     <Compile Include="ValueConverters\BitrateToString.cs" />
     <Compile Include="ValueConverters\FileNameConverter.cs" />
     <Compile Include="ValueConverters\Generic\ObjectToLocalizedString.cs" />
@@ -191,6 +194,7 @@
     <Compile Include="ViewModels\UpgradeViewModel.cs" />
     <Compile Include="ViewModels\MainViewModel.cs" />
     <Compile Include="ViewModels\ViewModelLocator.cs" />
+    <Compile Include="ThemeManager.cs" />
     <Compile Include="Views\BindableSelectedItemBehavior.cs" />
     <Compile Include="Views\DragDropExtension.cs" />
     <Compile Include="Views\HelpWindow.xaml.cs">
@@ -234,7 +238,6 @@
       <DependentUpon>Application.xaml</DependentUpon>
       <SubType>Code</SubType>
     </Compile>
-    <Compile Include="ValueConverters\ConversionStateToBrush.cs" />
     <Compile Include="ConversionJobs\ConversionJob.cs" />
     <Compile Include="Diagnostics\Debug.cs" />
     <Compile Include="Views\MainWindow.xaml.cs">
@@ -245,7 +248,19 @@
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
-    <Page Include="Views\Resources\Colors.xaml">
+    <Page Include="Views\Resources\Icons.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\Resources\Themes\Dark.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\Resources\Themes\HighContrast.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\Resources\Themes\Light.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
@@ -328,18 +343,6 @@
     <Resource Include="Resources\ApplicationIcon.ico" />
   </ItemGroup>
   <ItemGroup>
-    <Resource Include="Resources\DownloadIcon.png" />
-  </ItemGroup>
-  <ItemGroup>
-    <Resource Include="Resources\CancelIcon.png" />
-  </ItemGroup>
-  <ItemGroup>
-    <Resource Include="Resources\SuccessIcon.png" />
-  </ItemGroup>
-  <ItemGroup>
-    <Resource Include="Resources\FailIcon.png" />
-  </ItemGroup>
-  <ItemGroup>
     <Resource Include="Resources\GitHub-Icon.png" />
   </ItemGroup>
   <ItemGroup>
@@ -361,35 +364,13 @@
     </ProjectReference>
   </ItemGroup>
   <ItemGroup>
-    <Resource Include="Resources\SettingsIcon.ico" />
-  </ItemGroup>
-  <ItemGroup>
-    <Resource Include="Resources\FolderIcon.ico" />
-  </ItemGroup>
-  <ItemGroup>
     <Resource Include="Resources\UpIcon.ico" />
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Resources\DownIcon.ico" />
   </ItemGroup>
   <ItemGroup>
-    <Resource Include="Resources\PresetIcon.ico" />
-  </ItemGroup>
-  <ItemGroup>
-    <Resource Include="Resources\DeleteIcon.ico" />
-  </ItemGroup>
-  <ItemGroup>
-    <Resource Include="Resources\LogIcon.png" />
-  </ItemGroup>
-  <ItemGroup>
     <Resource Include="Resources\PaypalIcon.png" />
-  </ItemGroup>
-  <ItemGroup>
-    <Resource Include="Resources\ExportIcon.ico" />
-    <Resource Include="Resources\ImportIcon.ico" />
-  </ItemGroup>
-  <ItemGroup>
-    <Resource Include="Resources\DuplicatePresetIcon.ico" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm">

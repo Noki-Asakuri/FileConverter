@@ -43,6 +43,7 @@ namespace FileConverter.Services
                 if (pageInfo.Instance == null || !pageInfo.Instance.IsLoaded)
                 {
                     pageInfo.Instance = Activator.CreateInstance(pageInfo.Type) as Window;
+                    ThemeManager.RegisterWindow(pageInfo.Instance);
                 }
 
                 Diagnostics.Debug.Log($"Show page {pageKey}.");

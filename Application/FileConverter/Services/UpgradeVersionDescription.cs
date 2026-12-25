@@ -27,6 +27,13 @@ namespace FileConverter.Services
             set;
         }
 
+        [XmlElement("SHA256")]
+        public string InstallerSHA256
+        {
+            get;
+            set;
+        }
+
         [XmlIgnore]
         public string ChangeLog
         {

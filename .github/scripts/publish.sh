@@ -36,17 +36,22 @@ else
     gh release create "$tag" "$work/$name" --target "$commit" --title "File Converter $short" --notes-file "$work/notes.md"
 fi
 
-# Never offer an installer that can't be downloaded.
+# Never offer an installer that can't be downloaded, or that is not the one of this build.
 url=https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$name
 curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 -o "$work/downloaded.msi" "$url"
-[ -s "$work/downloaded.msi" ] || { echo "$url is empty." >&2; exit 1; }
+if ! cmp "$installer" "$work/downloaded.msi"; then
+    echo "$url is not the installer of this build. If a previous run published it, re-run the publish job of that run." >&2
+    exit 1
+fi
 
-# Last step: the installed applications read this file directly.
+# Last step: the installed applications read this file directly, and only run an installer that has this hash.
+sha256=$(sha256sum "$installer" | cut -d' ' -f1)
 IFS=. read -r major minor patch <<< "$version"
 cat > version.xml <<XML
 <Version>
     <Latest Major="$major" Minor="$minor" Patch="$patch"/>
     <URL>$url</URL>
+    <SHA256>$sha256</SHA256>
 </Version>
 XML
 git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \

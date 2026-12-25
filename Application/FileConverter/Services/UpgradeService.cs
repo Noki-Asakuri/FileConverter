@@ -6,7 +6,6 @@ namespace FileConverter.Services
     using System.IO;
     using System.Net;
     using System.Security.Cryptography;
-    using System.Text.RegularExpressions;
     using System.Threading.Tasks;
     using System.Xml;
     using System.Xml.Serialization;
@@ -21,6 +20,10 @@ namespace FileConverter.Services
         // The version.xml file of this branch is updated by .github/scripts/publish.sh once the release is published.
         private const string BaseURI = "https://raw.githubusercontent.com/Noki-Asakuri/FileConverter/integration/";
 
+        private const string InstallerFolderPrefix = "FileConverter-Upgrade-";
+
+        private const string InstallerFileName = "FileConverter-setup.msi";
+
         [NotNull]
         private readonly WebClient webClient = new WebClient();
 
@@ -28,7 +31,8 @@ namespace FileConverter.Services
 
         private UpgradeVersionDescription upgradeVersionDescription;
 
-        private bool installerTransferInProgress;
+        // The web client of the current transfer, null when there is none.
+        private WebClient installerWebClient;
 
         // Kept open from the check of the installer until the application exits, so that nothing can change the file before it runs.
         private FileStream checkedInstaller;
@@ -214,23 +218,9 @@ namespace FileConverter.Services
                 throw new Exception("The installer download is currently in progress.");
             }
 
-            Uri uri = new Uri(this.UpgradeVersionDescription.InstallerURL);
-
-            string fileName = "FileConverter-setup.msi";
-            Regex retrieveFileNameRegex = new Regex("/([^/]*)");
-            MatchCollection matchCollection = retrieveFileNameRegex.Matches(this.UpgradeVersionDescription.InstallerURL);
-            if (matchCollection.Count > 0)
-            {
-                Match match = matchCollection[matchCollection.Count - 1];
-                if (match.Groups.Count > 1)
-                {
-                    fileName = match.Groups[1].Value;
-                }
-            }
-
             // Use a new folder for each download: another instance of the application can download the same upgrade.
-            string installerFolder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "FileConverter-" + System.IO.Path.GetRandomFileName());
-            string installerPath = System.IO.Path.Combine(installerFolder, fileName);
+            string installerFolder = Path.Combine(Path.GetTempPath(), UpgradeService.InstallerFolderPrefix + Path.GetRandomFileName());
+            string installerPath = Path.Combine(installerFolder, UpgradeService.InstallerFileName);
 
             this.UpgradeVersionDescription.InstallerPath = installerPath;
             this.UpgradeVersionDescription.InstallerDownloadInProgress = true;
@@ -241,30 +231,31 @@ namespace FileConverter.Services
 
             // Download from the thread pool: at exit, the application blocks the main thread until the end of the download, so
             // nothing here should need the main thread to complete.
-            await Task.Run(() => this.DownloadInstallerFile(uri, installerPath));
+            await Task.Run(() => this.DownloadInstallerFile(installerFolder, installerPath));
         }
 
-        private async Task DownloadInstallerFile(Uri uri, string installerPath)
+        private async Task DownloadInstallerFile(string installerFolder, string installerPath)
         {
             try
             {
                 this.checkedInstaller?.Dispose();
                 this.checkedInstaller = null;
-                Directory.CreateDirectory(System.IO.Path.GetDirectoryName(installerPath));
+                UpgradeService.DeleteOldInstallers();
+                Directory.CreateDirectory(installerFolder);
 
-                this.SetInstallerTransferInProgress(true);
-                try
+                // Don't share the web client with the change log download, it doesn't support concurrent operations.
+                using (WebClient client = new WebClient())
                 {
-                    // Don't share the web client with the change log download, it doesn't support concurrent operations.
-                    using (WebClient installerWebClient = new WebClient())
+                    client.DownloadProgressChanged += this.WebClient_DownloadProgressChanged;
+                    this.SetInstallerWebClient(client);
+                    try
                     {
-                        installerWebClient.DownloadProgressChanged += this.WebClient_DownloadProgressChanged;
-                        await installerWebClient.DownloadFileTaskAsync(uri, installerPath);
+                        await client.DownloadFileTaskAsync(new Uri(this.UpgradeVersionDescription.InstallerURL), installerPath);
                     }
-                }
-                finally
-                {
-                    this.SetInstallerTransferInProgress(false);
+                    finally
+                    {
+                        this.SetInstallerWebClient(null);
+                    }
                 }
 
                 this.checkedInstaller = this.OpenCheckedInstaller(installerPath);
@@ -276,7 +267,7 @@ namespace FileConverter.Services
                 this.UpgradeVersionDescription.NeedToUpgrade = false;
                 this.UpgradeVersionDescription.InstallerDownloadProgress = 0;
                 Debug.Log(exception.ToString());
-                UpgradeService.DeleteInstallerFolder(installerPath);
+                UpgradeService.DeleteInstaller(installerFolder);
                 Debug.LogError(exception is InvalidDataException ?
                     "The downloaded File Converter upgrade is not the expected file, so it will not be installed. Try again later." :
                     "Failed to download the new File Converter upgrade. You should try again or download it manually.");
@@ -315,11 +306,35 @@ namespace FileConverter.Services
             }
         }
 
-        private static void DeleteInstallerFolder(string installerPath)
+        private static void DeleteOldInstallers()
         {
             try
             {
-                Directory.Delete(System.IO.Path.GetDirectoryName(installerPath), recursive: true);
+                foreach (DirectoryInfo folder in new DirectoryInfo(Path.GetTempPath()).GetDirectories(UpgradeService.InstallerFolderPrefix + "*"))
+                {
+                    // A recent one can belong to another instance of the application, or to an upgrade being installed.
+                    if (folder.CreationTimeUtc < DateTime.UtcNow.AddDays(-1))
+                    {
+                        UpgradeService.DeleteInstaller(folder.FullName);
+                    }
+                }
+            }
+            catch (Exception exception)
+            {
+                Debug.Log($"Failed to look for old installers: {exception.Message}.");
+            }
+        }
+
+        private static void DeleteInstaller(string installerFolder)
+        {
+            try
+            {
+                // Never delete recursively: only the installer is expected in this folder.
+                if (Directory.Exists(installerFolder))
+                {
+                    File.Delete(Path.Combine(installerFolder, UpgradeService.InstallerFileName));
+                    Directory.Delete(installerFolder);
+                }
             }
             catch (Exception exception)
             {
@@ -328,11 +343,11 @@ namespace FileConverter.Services
             }
         }
 
-        private void SetInstallerTransferInProgress(bool inProgress)
+        private void SetInstallerWebClient(WebClient client)
         {
             lock (this.downloadProgressLock)
             {
-                this.installerTransferInProgress = inProgress;
+                this.installerWebClient = client;
             }
         }
 
@@ -341,7 +356,7 @@ namespace FileConverter.Services
             // Events are raised from the thread pool, a late one should not override a more recent progress or the result.
             lock (this.downloadProgressLock)
             {
-                if (this.installerTransferInProgress &&
+                if (sender != null && sender == this.installerWebClient &&
                     eventArgs.ProgressPercentage > this.UpgradeVersionDescription.InstallerDownloadProgress)
                 {
                     this.UpgradeVersionDescription.InstallerDownloadProgress = eventArgs.ProgressPercentage;

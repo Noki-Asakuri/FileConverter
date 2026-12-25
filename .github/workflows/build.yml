@@ -70,6 +70,7 @@ jobs:
           name: FileConverter-setup-unsigned
           path: Installer/bin/x64/Release/*.msi
           if-no-files-found: error
+          overwrite: true # When a failed build is run again.
 
       - name: Run real conversions
         shell: pwsh

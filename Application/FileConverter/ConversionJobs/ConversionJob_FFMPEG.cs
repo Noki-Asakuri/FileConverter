@@ -19,6 +19,7 @@ namespace FileConverter.ConversionJobs
 
         private TimeSpan fileDuration;
         private TimeSpan actualConvertedDuration;
+        private bool isCustomCommand;
 
         private ProcessStartInfo ffmpegProcessStartInfo;
 
@@ -112,8 +113,9 @@ namespace FileConverter.ConversionJobs
         {
             const string baseArgs = "-n -progress pipe:1";
 
-            bool customCommandEnabled = this.ConversionPreset.GetSettingsValue<bool>(ConversionPreset.ConversionSettingKeys.EnableFFMPEGCustomCommand);
-            if (customCommandEnabled)
+            // Keep the value: the preset can be edited in the settings during the conversion.
+            this.isCustomCommand = this.ConversionPreset.GetSettingsValue<bool>(ConversionPreset.ConversionSettingKeys.EnableFFMPEGCustomCommand);
+            if (this.isCustomCommand)
             {
                 // Custom command override other settings.
                 string customCommand = this.ConversionPreset.GetSettingsValue<string>(ConversionPreset.ConversionSettingKeys.FFMPEGCustomCommand) ?? string.Empty;
@@ -561,7 +563,6 @@ namespace FileConverter.ConversionJobs
                 match = this.progressRegex.Match(input);
                 if (match.Success && match.Groups.Count >= 7)
                 {
-                    int size = int.Parse(match.Groups[1].Value);
                     int hours = int.Parse(match.Groups[2].Value);
                     int minutes = int.Parse(match.Groups[3].Value);
                     int seconds = int.Parse(match.Groups[4].Value);
@@ -601,7 +602,7 @@ namespace FileConverter.ConversionJobs
             }
 
             // The images have a duration too, but it is meaningless. A custom command can change the duration of the output.
-            if (this.fileDuration.TotalSeconds >= 1 && !this.ConversionPreset.GetSettingsValue<bool>(ConversionPreset.ConversionSettingKeys.EnableFFMPEGCustomCommand))
+            if (this.fileDuration.TotalSeconds >= 1 && !this.isCustomCommand)
             {
                 // The hours of a TimeSpan format restart from zero after one day.
                 string Format(TimeSpan duration) => this.fileDuration.TotalHours >= 1 ? $"{(int)duration.TotalHours}:{duration:mm\\:ss}" : duration.ToString(@"m\:ss");

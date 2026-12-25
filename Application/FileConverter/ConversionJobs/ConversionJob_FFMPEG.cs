@@ -47,6 +47,8 @@ namespace FileConverter.ConversionJobs
                VideoEncodingSpeed.VerySlow,
            };
 
+        public int PassCount => this.ffmpegArgumentStringByPass.Count;
+
         protected virtual string FfmpegPath
         {
             get
@@ -103,6 +105,7 @@ namespace FileConverter.ConversionJobs
             };
 
             this.FillFFMpegArgumentsList();
+            this.StepCount = this.PassCount;
         }
 
         protected virtual void FillFFMpegArgumentsList()
@@ -461,6 +464,9 @@ namespace FileConverter.ConversionJobs
 
                 string lastOutput = string.Empty;
 
+                this.Step = index + 1;
+                this.StepProgress = string.Empty;
+                this.Progress = 0f;
                 this.UserState = currentPass.Name;
                 this.ffmpegProcessStartInfo.Arguments = currentPass.Arguments;
 
@@ -565,7 +571,7 @@ namespace FileConverter.ConversionJobs
 
                     this.actualConvertedDuration = new TimeSpan(0, hours, minutes, seconds, milliseconds);
 
-                    this.Progress = this.actualConvertedDuration.Ticks / (float)this.fileDuration.Ticks;
+                    this.UpdateProgress(this.actualConvertedDuration);
                     return;
                 }
             }
@@ -585,6 +591,23 @@ namespace FileConverter.ConversionJobs
                     this.ConversionFailed(input);
                 }
             }
+        }
+
+        private void UpdateProgress(TimeSpan convertedDuration)
+        {
+            if (convertedDuration > this.fileDuration)
+            {
+                convertedDuration = this.fileDuration;
+            }
+
+            // The images have a duration too, but it is meaningless.
+            if (this.fileDuration.TotalSeconds >= 1)
+            {
+                string format = this.fileDuration.TotalHours >= 1 ? @"h\:mm\:ss" : @"m\:ss";
+                this.StepProgress = $"{convertedDuration.ToString(format, CultureInfo.InvariantCulture)} / {this.fileDuration.ToString(format, CultureInfo.InvariantCulture)}";
+            }
+
+            this.Progress = convertedDuration.Ticks / (float)this.fileDuration.Ticks;
         }
 
         private struct FFMpegPass

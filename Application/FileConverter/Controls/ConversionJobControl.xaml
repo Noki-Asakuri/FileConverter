@@ -62,6 +62,18 @@
             </Style.Triggers>
         </Style>
 
+        <Style x:Key="ProgressDetailsText" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource SecondaryText}">
+            <Setter Property="Visibility" Value="Collapsed" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding State}" Value="InProgress">
+                    <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding ProgressDetails}" Value="">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
         <Style x:Key="ErrorText" TargetType="{x:Type TextBlock}">
             <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
             <Style.Triggers>
@@ -109,6 +121,7 @@
                 </DockPanel>
                 <ProgressBar Margin="0,8,0,0" Minimum="0" Maximum="1" Value="{Binding Progress, Mode=OneWay}"
                              Visibility="{Binding State, ConverterParameter=|InProgress|Collapsed, Converter={StaticResource EnumEqualsToVisibility}}" />
+                <TextBlock Style="{StaticResource ProgressDetailsText}" Margin="0,6,0,0" Text="{Binding ProgressDetails, Mode=OneWay}" ToolTip="{Binding ProgressDetails, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
             </StackPanel>
 
             <Button Grid.Column="3" Margin="10,0,0,0" Style="{StaticResource ToolButton}"

@@ -112,6 +112,9 @@ namespace FileConverter.ConversionJobs
             ConversionPreset subJobPreset = new ConversionPreset(this.ConversionPreset.ShortName, this.ConversionPreset);
             this.compressionConversionJob = ConversionJobFactory.Create(subJobPreset, this.intermediateFilePath);
             this.compressionConversionJob.PrepareConversion(this.OutputFilePath);
+
+            // Extract the track, then compress it.
+            this.StepCount = 2;
             this.compressionThread = Helpers.InstantiateThread("CDACompressionThread", this.CompressAsync);
         }
 
@@ -179,7 +182,7 @@ namespace FileConverter.ConversionJobs
             while (this.compressionConversionJob.State != ConversionState.Done &&
                 this.compressionConversionJob.State != ConversionState.Failed)
             {
-                this.Progress = this.compressionConversionJob.Progress;
+                this.CopyProgress(this.compressionConversionJob, 1);
                 System.Threading.Thread.Sleep(50);
             }
 

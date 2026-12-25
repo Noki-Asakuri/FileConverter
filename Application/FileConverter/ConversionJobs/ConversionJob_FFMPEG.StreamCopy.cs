@@ -67,7 +67,7 @@ namespace FileConverter.ConversionJobs
                     if (match.Success)
                     {
                         convertedDuration = new TimeSpan(0, int.Parse(match.Groups[1].Value), int.Parse(match.Groups[2].Value), int.Parse(match.Groups[3].Value), int.Parse(match.Groups[4].Value) * 10);
-                        this.Progress = (float)Math.Min(1.0, convertedDuration.TotalSeconds / this.fileDuration.TotalSeconds);
+                        this.UpdateProgress(convertedDuration);
                     }
                     else if (line.Replace(this.InputFilePath, string.Empty).Replace(this.OutputFilePath, string.Empty).Contains("Error") ||
                         line.Contains("Non-monotonic DTS") ||
@@ -114,7 +114,6 @@ namespace FileConverter.ConversionJobs
             Diagnostics.Debug.Log($"Fail to copy the streams, encode them instead: {error}.");
             File.Delete(this.OutputFilePath);
             this.fileDuration = TimeSpan.Zero;
-            this.Progress = 0f;
             return false;
         }
 

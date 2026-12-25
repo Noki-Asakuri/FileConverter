@@ -523,6 +523,12 @@ use maj for uppercase version</value>
   <data name="ErrorConversionFailedWithOutput" xml:space="preserve">
     <value>The conversion job failed but there is an output file that does exists.</value>
   </data>
+  <data name="ProgressPages" xml:space="preserve">
+    <value>Pages: {0} / {1}</value>
+  </data>
+  <data name="ProgressSteps" xml:space="preserve">
+    <value>Step {0} / {1}</value>
+  </data>
   <data name="ConversionStatePrepareConversion" xml:space="preserve">
     <value>Prepare conversion</value>
   </data>

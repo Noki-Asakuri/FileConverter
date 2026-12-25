@@ -1193,6 +1193,24 @@ namespace FileConverter.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Pages: {0} / {1}.
+        /// </summary>
+        public static string ProgressPages {
+            get {
+                return ResourceManager.GetString("ProgressPages", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Step {0} / {1}.
+        /// </summary>
+        public static string ProgressSteps {
+            get {
+                return ResourceManager.GetString("ProgressSteps", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Quality :.
         /// </summary>
         public static string Quality {

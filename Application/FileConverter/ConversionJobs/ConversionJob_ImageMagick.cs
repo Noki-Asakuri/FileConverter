@@ -238,6 +238,7 @@ namespace FileConverter.ConversionJobs
             }
 
             this.UserState = Properties.Resources.ConversionStateConversion;
+            this.StepProgress = string.Format(Properties.Resources.ProgressPages, 0, this.pageCount);
 
             // Convert small batches of pages in parallel, rather than loading the whole document in memory.
             int batchSize = Math.Max(1, Math.Min(MaximumPdfBatchSize, this.pageCount / PdfWorkerCount));
@@ -284,6 +285,7 @@ namespace FileConverter.ConversionJobs
                             {
                                 convertedPageCount++;
                                 this.CurrentOutputFilePathIndex = convertedPageCount;
+                                this.StepProgress = string.Format(Properties.Resources.ProgressPages, convertedPageCount, this.pageCount);
                                 this.Progress = convertedPageCount / (float)this.pageCount;
                             }
                         });

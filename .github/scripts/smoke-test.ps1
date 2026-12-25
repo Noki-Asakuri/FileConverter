@@ -1,54 +1,8 @@
 # Run real conversions with the files of the installer. Meant for a CI machine: it overwrites the user settings.
-$ErrorActionPreference = 'Stop'
-
-# Extract the installer rather than using the build output, to detect the files it misses.
-$msi = (Get-Item 'Installer/bin/x64/Release/*.msi').FullName
-$install = "$env:RUNNER_TEMP\install"
-Start-Process msiexec -ArgumentList "/a `"$msi`" /qn TARGETDIR=`"$install`"" -Wait
-$bin = (Get-ChildItem $install -Recurse -Filter FileConverter.exe).DirectoryName
-if (-not $bin) { throw 'FileConverter.exe is not in the installer.' }
-
-function Get-Languages($folder) { Get-ChildItem "$folder\Languages" -Recurse -File | ForEach-Object { $_.FullName.Substring($folder.Length) } }
-$languages = @(Get-Languages (Resolve-Path 'Application/FileConverter/bin/x64/Release').Path)
-if ($languages.Count -eq 0) { throw 'No language has been built.' }
-if (Compare-Object $languages @(Get-Languages $bin)) { throw 'The languages of the installer are not the ones of the build.' }
-"$($languages.Count) language files are in the installer."
-$exe = "$bin\FileConverter.exe"
-
-# Office is not available on CI machines: only check that the interop dlls can be loaded with all their dependencies.
-$loadTypes = "`$ErrorActionPreference = 'Stop'; foreach (`$name in 'NetOffice', 'WordApi', 'ExcelApi', 'PowerPointApi') { `$count = [Reflection.Assembly]::LoadFrom('$bin\' + `$name + '.dll').GetTypes().Count; `$name + ': ' + `$count + ' types loaded' }"
-powershell.exe -NoProfile -Command $loadTypes
-if ($LASTEXITCODE -ne 0) { throw 'The Office interop dlls can not be loaded.' }
+. "$PSScriptRoot/common.ps1"
+$middleware = (Resolve-Path 'Middleware').Path
 
 $dir = (New-Item -ItemType Directory "$env:RUNNER_TEMP\smoke").FullName
-
-New-Item 'HKCU:\Software\FileConverter' -Force | Set-ItemProperty -Name Path -Value $exe
-New-Item -ItemType Directory "$env:LOCALAPPDATA\FileConverter" -Force | Out-Null
-
-function Preset($name, $type, $extension, $action, $settings) {
-    $xml = ($settings.GetEnumerator() | ForEach-Object { "<Settings Key=`"$($_.Key)`" Value=`"$($_.Value)`" />" }) -join ''
-    "<ConversionPreset Name=`"$name`" OutputType=`"$type`"><InputTypes>$extension</InputTypes><InputPostConversionAction>$action</InputPostConversionAction>$xml<OutputFileNameTemplate>(p)(f)</OutputFileNameTemplate></ConversionPreset>"
-}
-
-# Check the limits of simultaneous conversions. The output is read at the end of the script.
-Copy-Item $bin "$env:RUNNER_TEMP\queue" -Recurse
-$csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-$netstandard = (Get-ChildItem "$env:WINDIR\Microsoft.NET\assembly\GAC_MSIL\netstandard" -Recurse -Filter netstandard.dll | Select-Object -First 1).FullName
-$wpf = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\WPF"
-& $csc -nologo -platform:x64 "-lib:$wpf" "-r:$exe" "-r:$bin\CommunityToolkit.Mvvm.dll" "-r:$netstandard" -r:System.Xaml.dll -r:WindowsBase.dll -r:PresentationCore.dll -r:PresentationFramework.dll "-out:$env:RUNNER_TEMP\queue\queue-test.exe" (Resolve-Path .github/scripts/queue-test.cs).Path
-if ($LASTEXITCODE -ne 0) { throw 'Can not compile the test of the queue.' }
-Copy-Item "$exe.config" "$env:RUNNER_TEMP\queue\queue-test.exe.config"
-$queueFiles = (New-Item -ItemType Directory "$env:RUNNER_TEMP\queue-files").FullName
-$queue = Start-Process "$env:RUNNER_TEMP\queue\queue-test.exe" -ArgumentList "`"$queueFiles`"" -RedirectStandardOutput "$env:RUNNER_TEMP\queue.txt" -PassThru
-$null = $queue.Handle # Needed to get the exit code.
-
-# Replace Ghostscript by an application that never ends, to check that a bad document doesn't block the other files.
-$stuckBin = "$env:RUNNER_TEMP\stuck"
-Copy-Item $bin $stuckBin -Recurse
-Set-Content "$env:RUNNER_TEMP\stuck.cs" 'class Program { static void Main() { System.Threading.Thread.Sleep(-1); } }'
-Remove-Item "$stuckBin\gswin64c.exe"
-& $csc -nologo "-out:$stuckBin\gswin64c.exe" "$env:RUNNER_TEMP\stuck.cs"
-if ($LASTEXITCODE -ne 0) { throw 'Can not compile the replacement of Ghostscript.' }
 
 # Every output format, with the file to convert.
 $formats = [ordered]@{
@@ -58,9 +12,9 @@ $formats = [ordered]@{
     Png = 'document.pdf'
 }
 
-$presets = @(
-    # Encode in real time, long enough to fill the pipe where ffmpeg writes its progress.
-    Preset 'Long' 'Mkv' 'mp4' 'None' @{ EnableFFMPEGCustomCommand = 'True'; FFMPEGCustomCommand = '-vf realtime -preset ultrafast' }
+Set-UserSettings 1 @(
+    # Encode in real time, with enough progress reports to fill the pipe where ffmpeg writes them.
+    Preset 'Long' 'Mkv' 'mp4' 'None' @{ EnableFFMPEGCustomCommand = 'True'; FFMPEGCustomCommand = '-vf realtime -preset ultrafast -stats_period 0.1' }
     Preset 'Wav8' 'Wav' 'mp3' 'None' @{ AudioEncodingMode = 'Wav8' }
     Preset 'Fail' 'Mp4' 'mp4' 'Delete' @{ EnableFFMPEGCustomCommand = 'True'; FFMPEGCustomCommand = '-c:v doesnotexist' }
     Preset 'Delete' 'Mp3' 'wav' 'Delete' @{}
@@ -71,37 +25,36 @@ $presets = @(
     Preset 'Quarter' 'Webp' 'jpg' 'None' @{ ImageScale = '0.25'; ImageQuality = '80' }
     Preset 'Archive' 'Gif' 'mp4' 'MoveInArchiveFolder' @{}
     foreach ($type in $formats.Keys) { Preset "To$type" $type $formats[$type].Split('.')[1] 'None' @{} }
-) -join ''
-Set-Content "$env:LOCALAPPDATA\FileConverter\Settings.user.xml" "<?xml version=`"1.0`" encoding=`"utf-8`"?><Settings SerializationVersion=`"4`"><MaximumNumberOfSimultaneousConversions>1</MaximumNumberOfSimultaneousConversions>$presets<ExitApplicationWhenConversionsFinished>true</ExitApplicationWhenConversionsFinished><DurationBetweenEndOfConversionsAndApplicationExit>0</DurationBetweenEndOfConversionsAndApplicationExit><CheckUpgradeAtStartup>false</CheckUpgradeAtStartup></Settings>"
+)
 
-& "$bin\ffmpeg.exe" -v error -f lavfi -i testsrc=d=30:r=10 -pix_fmt yuv420p "$dir\long.mp4"
-& "$bin\ffmpeg.exe" -v error -f lavfi -i sine=d=2 "$dir\sound.mp3"
+& "$middleware\ffmpeg\ffmpeg.exe" -v error -f lavfi -i testsrc=d=15:r=10 -pix_fmt yuv420p "$dir\long.mp4"
+& "$middleware\ffmpeg\ffmpeg.exe" -v error -f lavfi -i sine=d=2 "$dir\sound.mp3"
 Copy-Item "$dir\long.mp4" "$dir\keep.mp4"
-& "$bin\ffmpeg.exe" -v error -f lavfi -i testsrc=d=1:r=10 -f lavfi -i sine=d=1 -pix_fmt yuv420p "$dir\short.mp4"
+& "$middleware\ffmpeg\ffmpeg.exe" -v error -f lavfi -i testsrc=d=1:r=10 -f lavfi -i sine=d=1 -pix_fmt yuv420p "$dir\short.mp4"
 Copy-Item "$dir\short.mp4" "$dir\archive.mp4"
-& "$bin\ffmpeg.exe" -v error -i "$dir\short.mp4" "$dir\movie.mkv"
-& "$bin\ffmpeg.exe" -v error -f lavfi -i testsrc=d=1 -frames:v 1 "$dir\image.png"
+& "$middleware\ffmpeg\ffmpeg.exe" -v error -i "$dir\short.mp4" "$dir\movie.mkv"
+& "$middleware\ffmpeg\ffmpeg.exe" -v error -f lavfi -i testsrc=d=1 -frames:v 1 "$dir\image.png"
 Set-Content "$dir\damaged.pdf" 'not a pdf'
 Copy-Item "$dir\movie.mkv" "$dir\encoded.mkv"
-& "$bin\ffmpeg.exe" -v error -f lavfi -i testsrc=s=1002x701 -frames:v 1 "$dir\photo.jpg"
+& "$middleware\ffmpeg\ffmpeg.exe" -v error -f lavfi -i testsrc=s=1002x701 -frames:v 1 "$dir\photo.jpg"
 # Videos that would be wrong if they were only copied: trimmed, with a part cut in the middle, without presentation time, rotated.
-& "$bin\ffmpeg.exe" -v error -f lavfi -i testsrc=d=11:r=30 -pix_fmt yuv420p "$dir\source.mov"
-& "$bin\ffmpeg.exe" -v error -ss 5.5 -i "$dir\source.mov" -c copy "$dir\trimmed.mov"
+& "$middleware\ffmpeg\ffmpeg.exe" -v error -f lavfi -i testsrc=d=11:r=30 -pix_fmt yuv420p "$dir\source.mov"
+& "$middleware\ffmpeg\ffmpeg.exe" -v error -ss 5.5 -i "$dir\source.mov" -c copy "$dir\trimmed.mov"
 python .github/scripts/cut-video.py "$dir\source.mov" "$dir\cut.mov" 5 5.1
 if ($LASTEXITCODE -ne 0) { throw 'Can not cut the video.' }
 # Only the video track is trimmed: the duration of the file is still the one of the sound.
-& "$bin\ffmpeg.exe" -v error -i "$dir\source.mov" -f lavfi -i sine=d=11 -c:v copy -c:a aac "$dir\with-sound.mov"
+& "$middleware\ffmpeg\ffmpeg.exe" -v error -i "$dir\source.mov" -f lavfi -i sine=d=11 -c:v copy -c:a aac "$dir\with-sound.mov"
 python .github/scripts/cut-video.py "$dir\with-sound.mov" "$dir\trimmed-track.mov" 4 11
 if ($LASTEXITCODE -ne 0) { throw 'Can not trim the video.' }
-& "$bin\ffmpeg.exe" -v error -i "$dir\source.mov" -c copy -bsf:v h264_mp4toannexb "$dir\unordered.avi"
-& "$bin\ffmpeg.exe" -v error -display_rotation 90 -i "$dir\source.mov" -c copy "$dir\rotated.mov"
+& "$middleware\ffmpeg\ffmpeg.exe" -v error -i "$dir\source.mov" -c copy -bsf:v h264_mp4toannexb "$dir\unordered.avi"
+& "$middleware\ffmpeg\ffmpeg.exe" -v error -display_rotation 90 -i "$dir\source.mov" -c copy "$dir\rotated.mov"
 # A video whose end is missing.
-& "$bin\ffmpeg.exe" -v error -i "$dir\long.mp4" -c copy "$dir\truncated.mkv"
+& "$middleware\ffmpeg\ffmpeg.exe" -v error -i "$dir\long.mp4" -c copy "$dir\truncated.mkv"
 $bytes = [IO.File]::ReadAllBytes("$dir\truncated.mkv")
 [IO.File]::WriteAllBytes("$dir\truncated.mkv", $bytes[0..[int]($bytes.Length * 0.6)])
 Copy-Item "$dir\long.mp4" "$dir\closed.mp4"
 Copy-Item "$dir\short.mp4" "$dir\locked.mp4"
-foreach ($file in 'same.wav', 'same.flac', 'readonly.wav') { & "$bin\ffmpeg.exe" -v error -i "$dir\sound.mp3" "$dir\$file" }
+foreach ($file in 'same.wav', 'same.flac', 'readonly.wav') { & "$middleware\ffmpeg\ffmpeg.exe" -v error -i "$dir\sound.mp3" "$dir\$file" }
 Set-ItemProperty "$dir\readonly.wav" IsReadOnly $true
 # A minimal document with two pages.
 Set-Content "$dir\document.pdf" @'
@@ -116,7 +69,52 @@ trailer << /Root 1 0 R >>
 
 # Many pages, converted in parallel: each page is wider than the previous one to check their order.
 Set-Content "$dir\pages.ps" '1 1 22 { << /PageSize [ 4 -1 roll 10 mul 100 add 100 ] >> setpagedevice 0 0 50 50 rectfill showpage } for'
-& "$bin\gswin64c.exe" -q -sDEVICE=pdfwrite -o "$dir\pages é.pdf" "$dir\pages.ps"
+& "$middleware\gs\gswin64c.exe" -q -sDEVICE=pdfwrite -o "$dir\pages é.pdf" "$dir\pages.ps"
+
+# Extract the installer rather than using the build output, to detect the files it misses.
+$msi = Wait-Installer
+$bin = Expand-Installer $msi
+
+function Get-Languages($folder) { Get-ChildItem "$folder\Languages" -Recurse -File | ForEach-Object { $_.FullName.Substring($folder.Length) } }
+$languages = @(Get-Content "$(Split-Path $msi)\languages.txt")
+if ($languages.Count -eq 0) { throw 'No language has been built.' }
+if (Compare-Object $languages @(Get-Languages $bin)) { throw 'The languages of the installer are not the ones of the build.' }
+"$($languages.Count) language files are in the installer."
+$exe = "$bin\FileConverter.exe"
+
+# Office is not available on CI machines: only check that the interop dlls can be loaded with all their dependencies.
+$loadTypes = "`$ErrorActionPreference = 'Stop'; foreach (`$name in 'NetOffice', 'WordApi', 'ExcelApi', 'PowerPointApi') { `$count = [Reflection.Assembly]::LoadFrom('$bin\' + `$name + '.dll').GetTypes().Count; `$name + ': ' + `$count + ' types loaded' }"
+powershell.exe -NoProfile -Command $loadTypes
+if ($LASTEXITCODE -ne 0) { throw 'The Office interop dlls can not be loaded.' }
+
+New-Item 'HKCU:\Software\FileConverter' -Force | Set-ItemProperty -Name Path -Value $exe
+
+# Check the limits of simultaneous conversions. The output is read at the end of the script.
+Copy-Item $bin "$env:RUNNER_TEMP\queue" -Recurse
+$csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+$netstandard = (Get-ChildItem "$env:WINDIR\Microsoft.NET\assembly\GAC_MSIL\netstandard" -Recurse -Filter netstandard.dll | Select-Object -First 1).FullName
+$wpf = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\WPF"
+& $csc -nologo -platform:x64 "-lib:$wpf" "-r:$exe" "-r:$bin\CommunityToolkit.Mvvm.dll" "-r:$netstandard" -r:System.Xaml.dll -r:WindowsBase.dll -r:PresentationCore.dll -r:PresentationFramework.dll "-out:$env:RUNNER_TEMP\queue\queue-test.exe" (Resolve-Path .github/scripts/queue-test.cs).Path
+if ($LASTEXITCODE -ne 0) { throw 'Can not compile the test of the queue.' }
+Copy-Item "$exe.config" "$env:RUNNER_TEMP\queue\queue-test.exe.config"
+$queueFiles = (New-Item -ItemType Directory "$env:RUNNER_TEMP\queue-files").FullName
+# They mostly wait, so run them at the same time.
+$queues = foreach ($test in 0..2) { Start-Process "$env:RUNNER_TEMP\queue\queue-test.exe" -ArgumentList "`"$queueFiles`" $test" -RedirectStandardOutput "$env:RUNNER_TEMP\queue$test.txt" -PassThru }
+$null = $queues.Handle # Needed to get the exit codes.
+
+# Replace Ghostscript by an application that never ends, to check that a bad document doesn't block the other files.
+$stuckBin = "$env:RUNNER_TEMP\stuck"
+Copy-Item $bin $stuckBin -Recurse
+Set-Content "$env:RUNNER_TEMP\stuck.cs" 'class Program { static void Main() { System.Threading.Thread.Sleep(-1); } }'
+Remove-Item "$stuckBin\gswin64c.exe"
+& $csc -nologo "-out:$stuckBin\gswin64c.exe" "$env:RUNNER_TEMP\stuck.cs"
+if ($LASTEXITCODE -ne 0) { throw 'Can not compile the replacement of Ghostscript.' }
+# Only wait 5s for Ghostscript in this copy, instead of 60s: replace the constant (PdfPageCountTimeout) in the compiled code.
+$latin1 = [Text.Encoding]::Latin1
+$code = $latin1.GetString([IO.File]::ReadAllBytes("$stuckBin\FileConverter.exe"))
+$timeout = $latin1.GetString([byte[]](0x20, 0x60, 0xEA, 0, 0)) # ldc.i4 60000
+if ($code.Split($timeout).Count -ne 2) { throw 'The timeout of Ghostscript should be exactly once in FileConverter.exe.' }
+[IO.File]::WriteAllBytes("$stuckBin\FileConverter.exe", $latin1.GetBytes($code.Replace($timeout, $latin1.GetString([byte[]](0x20, 0x88, 0x13, 0, 0)))))
 
 function Convert-File($preset, $file) {
     $files = ($file | ForEach-Object { "`"$dir\$_`"" }) -join ' '
@@ -153,6 +151,8 @@ $manyPages = Convert-File 'ToPng' 'pages é.pdf'
 $jobs = foreach ($type in $formats.Keys) { @{ Type = $type; Process = Convert-File "To$type" $formats[$type] } }
 
 $errors = @()
+$watch = [Diagnostics.Stopwatch]::StartNew()
+function Show-Step($name) { Write-Host ('{0,5:n1}s {1}' -f $watch.Elapsed.TotalSeconds, $name) }
 # Close the window during the conversion.
 for ($i = 0; $i -lt 60 -and -not ((Test-Path "$dir\closed.mkv") -and $closed.MainWindowHandle -ne 0); $i++) { Start-Sleep -Milliseconds 250; $closed.Refresh() }
 if (-not $closed.CloseMainWindow()) { $errors += 'The window can not be closed.' }
@@ -165,25 +165,32 @@ foreach ($job in $jobs) {
     elseif ($job.Process.ExitCode -ne 0) { $errors += "Conversion to $($job.Type) crashed." }
 }
 foreach ($process in $encoded, $truncated, $photo + $videos.Process) { if (-not $process.WaitForExit(60000)) { $errors += "This conversion failed: $($process.StartInfo.Arguments)" } }
+Show-Step 'small conversions'
 if (-not $manyPages.WaitForExit(60000)) { $errors += 'Conversion of a document with many pages failed.' }
 if (-not $archive.WaitForExit(10000)) { $errors += 'Conversion to gif with archive failed or is stuck.' }
 if (-not (Get-ChildItem $dir -Recurse -Filter archive.mp4 | Where-Object DirectoryName -ne $dir)) { $errors += 'archive.mp4 was not archived.' }
 if (-not $closed.WaitForExit(60000)) { $errors += 'The application is still running after its window has been closed.' }
 elseif ($closed.ExitCode -ne 0) { $errors += 'The application crashed after its window has been closed.' }
+Show-Step 'long conversions'
 $duration = & "$bin\ffmpeg.exe" -i "$dir\closed.mkv" -c copy -f null - 2>&1 | Out-String
-if ($duration -notmatch 'Duration: 00:00:30') { $errors += 'The conversion has not been finished after closing the window.' }
+if ($duration -notmatch 'Duration: 00:00:15') { $errors += 'The conversion has not been finished after closing the window.' }
 if (-not $same.WaitForExit(30000)) { $errors += 'Conversion of files with the same name failed.' }
 if (-not $readonly.WaitForExit(30000)) { $errors += 'The conversion is stuck when the input file is read-only.' }
+Show-Step 'same names'
 for ($i = 0; $i -lt 90 -and -not (Test-Path "$dir\after.webp"); $i++) { Start-Sleep 1 }
 if (-not (Test-Path "$dir\after.webp")) { $errors += 'A document that blocks Ghostscript blocks the other files too.' }
 if ($stuck.HasExited) { $errors += 'The application crashed when Ghostscript is stuck.' }
 if (Get-Process gswin64c -ErrorAction SilentlyContinue | Where-Object Path -like "$stuckBin*") { $errors += 'Ghostscript is still running after the timeout.' }
-if (-not $queue.WaitForExit(60000)) { $queue | Stop-Process -Force; $errors += 'The test of the queue is stuck.' }
-elseif ($queue.ExitCode -ne 0) { $errors += 'The limits of simultaneous conversions are wrong.' }
-Get-Content "$env:RUNNER_TEMP\queue.txt" | Select-String 'Queue with|Expected|Exception' | Out-Host
+Show-Step 'stuck'
+foreach ($queue in $queues) {
+    if (-not $queue.WaitForExit(60000)) { $queue | Stop-Process -Force; $errors += 'The test of the queue is stuck.' }
+    elseif ($queue.ExitCode -ne 0) { $errors += 'The limits of simultaneous conversions are wrong.' }
+}
+Get-Content "$env:RUNNER_TEMP\queue?.txt" | Select-String 'Queue with|Expected|Exception' | Out-Host
 if ($locked.HasExited) { $errors += 'The application crashed with a locked file.' }
 if ($damaged.HasExited) { $errors += 'The application crashed with a damaged document.' }
 if ($fail.HasExited) { $errors += 'The conversion that should fail did not.' }
+Show-Step 'queue'
 $long, $wav, $fail, $archive, $damaged, $same, $readonly, $locked, $closed, $manyPages, $encoded, $truncated, $photo, $stuck + $videos.Process + $jobs.Process | Where-Object { -not $_.HasExited } | Stop-Process -Force
 Get-Process ffmpeg -ErrorAction SilentlyContinue | Stop-Process -Force
 $lock.Close()
@@ -251,6 +258,7 @@ if ($logs | Select-String -SimpleMatch 'render the document instead') { $errors 
 $kept = (Get-ChildItem $dir -Filter 'keep*').Name -join ', '
 if ($kept -ne 'keep.mp4') { $errors += "After a failure, expected only keep.mp4 but found: $kept." }
 
+Show-Step 'checks'
 Get-ChildItem $dir -File | Format-Table Name, Length
 if ($errors) {
     "Exit codes: long $($long.ExitCode), wav $($wav.ExitCode), fail $($fail.ExitCode)"

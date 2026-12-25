@@ -9,18 +9,19 @@ on:
 permissions:
   contents: read
 
+# Every integration build has its own group: a release waiting for its approval must not block the next builds, and GitHub cancels the
+# waiting build of a group when another one arrives, which could be the build of a release.
+concurrency:
+  group: build-${{ github.ref == 'refs/heads/integration' && github.run_id || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: windows-2022
-    timeout-minutes: 30
-    # On the job rather than the workflow: a release waiting for its approval must not block the next builds.
-    # Every integration build has its own group: GitHub cancels the waiting build of a group when another one arrives, and
-    # that one could be the build of a release.
-    concurrency:
-      group: build-${{ github.ref == 'refs/heads/integration' && github.run_id || github.ref }}
-      cancel-in-progress: true
+    timeout-minutes: 15
     outputs:
       new-version: ${{ steps.version.outputs.new }}
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -43,11 +44,12 @@ jobs:
         shell: pwsh
         run: Set-Content Installer/Installer.sign '<Project />'
 
-      # Compressing the installer is the slowest part of the build: only do it for the installers that can be published.
+      # Compressing the installer is the slowest part of the build: only do it for the installers that will be published.
+      # This condition must cover the one of the publish job.
       - name: Build
         run: >-
           msbuild FileConverter.sln -restore -m -p:Configuration=Release -p:Platform=x64 -verbosity:minimal
-          -p:DefaultCompressionLevel=${{ github.ref == 'refs/heads/integration' && 'medium' || 'none' }}
+          -p:DefaultCompressionLevel=${{ github.ref == 'refs/heads/integration' && steps.version.outputs.new == 'true' && 'medium' || 'none' }}
 
       # Product.wxs lists the files to install by hand, so a new dependency is easily forgotten.
       - name: Check that the installer contains every dll
@@ -64,27 +66,77 @@ jobs:
           if ($missing) { throw "Missing from Installer/Product.wxs: $($missing -join ', ')" }
           Write-Host "All $($dlls.Count) dlls are accounted for."
 
-      # Before the tests: they install other versions. The installer is only published when they succeed.
+          # The smoke test compares this list with the content of the installer.
+          $root = (Resolve-Path $output).Path
+          Get-ChildItem "$root/Languages" -Recurse -File | ForEach-Object { $_.FullName.Substring($root.Length) } |
+            Set-Content Installer/bin/x64/Release/languages.txt
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        id: upload
         with:
           name: FileConverter-setup-unsigned
-          path: Installer/bin/x64/Release/*.msi
+          path: |
+            Installer/bin/x64/Release/*.msi
+            Installer/bin/x64/Release/languages.txt
           if-no-files-found: error
+          compression-level: 1
           overwrite: true # When a failed build is run again.
 
-      - name: Run real conversions
+  # The tests don't need the build job: they prepare their files while it runs, then wait for its installer (Wait-Installer in common.ps1).
+  smoke:
+    name: Run real conversions
+    runs-on: windows-2022
+    timeout-minutes: 20
+    permissions: &test-permissions
+      actions: read
+      contents: read
+    outputs: &test-outputs
+      artifact-id: ${{ steps.test.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: test
         shell: pwsh
-        timeout-minutes: 8
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: ./.github/scripts/smoke-test.ps1
 
-      - name: Upgrade the previous version
+  upgrade:
+    name: Upgrade the version 2.2
+    runs-on: windows-2022
+    timeout-minutes: 20
+    permissions: *test-permissions
+    outputs: *test-outputs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: test
         shell: pwsh
-        timeout-minutes: 12
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: ./.github/scripts/upgrade-test.ps1
+
+  repair:
+    name: Repair the version 2.3
+    runs-on: windows-2022
+    timeout-minutes: 20
+    permissions: *test-permissions
+    outputs: *test-outputs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: test
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./.github/scripts/repair-test.ps1
 
   # Changing the version on the integration branch publishes a release, which is then offered to the installed applications.
   publish:
-    needs: build
+    needs: [build, smoke, upgrade, repair]
     if: github.event_name == 'push' && github.ref == 'refs/heads/integration' && needs.build.outputs.new-version == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -100,6 +152,14 @@ jobs:
       - name: Publish the installer if the version changed
         env:
           GH_TOKEN: ${{ github.token }}
+          BUILT: ${{ needs.build.outputs.artifact-id }}
+          TESTED: ${{ needs.smoke.outputs.artifact-id }} ${{ needs.upgrade.outputs.artifact-id }} ${{ needs.repair.outputs.artifact-id }}
         run: |
-          gh run download "$GITHUB_RUN_ID" --name FileConverter-setup-unsigned --dir "$RUNNER_TEMP/installer"
+          # They are different when only some jobs have been run again.
+          if [ -z "$BUILT" ] || [ "$TESTED" != "$BUILT $BUILT $BUILT" ]; then
+            echo "::error::The installer $BUILT has not been tested by every job (tested: $TESTED). Run all the jobs again."
+            exit 1
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$BUILT/zip" > "$RUNNER_TEMP/installer.zip"
+          unzip -q "$RUNNER_TEMP/installer.zip" -d "$RUNNER_TEMP/installer"
           bash .github/scripts/publish.sh "$RUNNER_TEMP"/installer/*.msi

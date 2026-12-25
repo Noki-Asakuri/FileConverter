@@ -603,8 +603,9 @@ namespace FileConverter.ConversionJobs
             // The images have a duration too, but it is meaningless.
             if (this.fileDuration.TotalSeconds >= 1)
             {
-                string format = this.fileDuration.TotalHours >= 1 ? @"h\:mm\:ss" : @"m\:ss";
-                this.StepProgress = $"{convertedDuration.ToString(format, CultureInfo.InvariantCulture)} / {this.fileDuration.ToString(format, CultureInfo.InvariantCulture)}";
+                // The hours of a TimeSpan format restart from zero after one day.
+                string Format(TimeSpan duration) => this.fileDuration.TotalHours >= 1 ? $"{(int)duration.TotalHours}:{duration:mm\\:ss}" : duration.ToString(@"m\:ss");
+                this.StepProgress = $"{Format(convertedDuration)} / {Format(this.fileDuration)}";
             }
 
             this.Progress = convertedDuration.Ticks / (float)this.fileDuration.Ticks;

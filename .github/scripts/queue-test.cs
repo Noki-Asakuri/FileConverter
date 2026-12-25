@@ -17,6 +17,12 @@ class TestSettings : ISettingsService
     public void RevertSettings() { }
 }
 
+class TestServices : IServiceProvider
+{
+    private readonly TestSettings settings = new TestSettings();
+    public object GetService(Type type) { return type == typeof(ISettingsService) ? this.settings : null; }
+}
+
 class TestJob : ConversionJob
 {
     public static readonly int[] Running = new int[3];
@@ -86,6 +92,7 @@ class Program
 
     static int Main(string[] args)
     {
+        CommunityToolkit.Mvvm.DependencyInjection.Ioc.Default.ConfigureServices(new TestServices());
         Check(args[0], 0, 32, 8, 6, 2, 16); // 8 = 16 - 6 - 2
         Check(args[0], 0, 4, 2, 2, 2, 2);
         Check(args[0], 8, 32, 8, 8, 4, 8);

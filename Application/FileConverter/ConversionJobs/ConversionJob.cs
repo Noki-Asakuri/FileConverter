@@ -208,6 +208,11 @@ namespace FileConverter.ConversionJobs
 
             set
             {
+                if (this.step == value)
+                {
+                    return;
+                }
+
                 this.step = value;
                 this.NotifyPropertyChanged(nameof(this.ProgressDetails));
             }

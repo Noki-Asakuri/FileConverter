@@ -14,8 +14,8 @@ namespace FileConverter.ConversionJobs
 
     public partial class ConversionJob_FFMPEG : ConversionJob
     {
-        private readonly Regex durationRegex = new Regex(@"Duration:\s*([0-9][0-9]):([0-9][0-9]):([0-9][0-9])\.([0-9][0-9]),.*bitrate:\s*([0-9]+) kb\/s");
-        private readonly Regex progressRegex = new Regex(@"size=\s*([0-9]+).*time=([0-9][0-9]):([0-9][0-9]):([0-9][0-9]).([0-9][0-9])\s+bitrate=\s*([0-9]+.[0-9])");
+        private readonly Regex durationRegex = new Regex(@"Duration:\s*([0-9]+):([0-9][0-9]):([0-9][0-9])\.([0-9][0-9]),.*bitrate:\s*([0-9]+) kb\/s");
+        private readonly Regex progressRegex = new Regex(@"size=\s*([0-9]+).*time=([0-9]+):([0-9][0-9]):([0-9][0-9]).([0-9][0-9])\s+bitrate=\s*([0-9]+.[0-9])");
 
         private TimeSpan fileDuration;
         private TimeSpan actualConvertedDuration;
@@ -600,8 +600,8 @@ namespace FileConverter.ConversionJobs
                 convertedDuration = this.fileDuration;
             }
 
-            // The images have a duration too, but it is meaningless.
-            if (this.fileDuration.TotalSeconds >= 1)
+            // The images have a duration too, but it is meaningless. A custom command can change the duration of the output.
+            if (this.fileDuration.TotalSeconds >= 1 && !this.ConversionPreset.GetSettingsValue<bool>(ConversionPreset.ConversionSettingKeys.EnableFFMPEGCustomCommand))
             {
                 // The hours of a TimeSpan format restart from zero after one day.
                 string Format(TimeSpan duration) => this.fileDuration.TotalHours >= 1 ? $"{(int)duration.TotalHours}:{duration:mm\\:ss}" : duration.ToString(@"m\:ss");
@@ -626,7 +626,7 @@ namespace FileConverter.ConversionJobs
 
             public FFMpegPass(string arguments)
             {
-                this.Name = "Conversion";
+                this.Name = Properties.Resources.ConversionStateConversion;
                 this.Arguments = arguments;
                 this.FileToDelete = string.Empty;
             }

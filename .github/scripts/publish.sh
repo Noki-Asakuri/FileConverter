@@ -4,6 +4,7 @@
 set -euo pipefail
 installer=$1
 branch=integration
+[ -s "$installer" ] || { echo "The installer $installer is missing or empty." >&2; exit 1; }
 
 version=$(bash .github/scripts/version.sh)
 short=${version%.0}
@@ -40,7 +41,9 @@ fi
 url=https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$name
 curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 -o "$work/downloaded.msi" "$url"
 if ! cmp "$installer" "$work/downloaded.msi"; then
-    echo "$url is not the installer of this build. If a previous run published it, re-run the publish job of that run." >&2
+    echo "$url is not the installer of this build: another build has probably published it." >&2
+    echo "Re-run only the publish job of that build. If that's not possible, delete the release and the tag $tag, then re-run this job." >&2
+    echo "The tag of an immutable release can't be used again: raise the version instead." >&2
     exit 1
 fi
 

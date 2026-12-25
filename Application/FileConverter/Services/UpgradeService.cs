@@ -24,7 +24,14 @@ namespace FileConverter.Services
         [NotNull]
         private readonly WebClient webClient = new WebClient();
 
+        private readonly object downloadProgressLock = new object();
+
         private UpgradeVersionDescription upgradeVersionDescription;
+
+        private bool installerTransferInProgress;
+
+        // Kept open from the check of the installer until the application exits, so that nothing can change the file before it runs.
+        private FileStream checkedInstaller;
 
         public UpgradeService()
         {
@@ -221,8 +228,9 @@ namespace FileConverter.Services
                 }
             }
 
-            string tempPath = System.IO.Path.GetTempPath();
-            string installerPath = System.IO.Path.Combine(tempPath, fileName);
+            // Use a new folder for each download: another instance of the application can download the same upgrade.
+            string installerFolder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "FileConverter-" + System.IO.Path.GetRandomFileName());
+            string installerPath = System.IO.Path.Combine(installerFolder, fileName);
 
             this.UpgradeVersionDescription.InstallerPath = installerPath;
             this.UpgradeVersionDescription.InstallerDownloadInProgress = true;
@@ -240,14 +248,26 @@ namespace FileConverter.Services
         {
             try
             {
-                // Don't share the web client with the change log download, it doesn't support concurrent operations.
-                using (WebClient installerWebClient = new WebClient())
+                this.checkedInstaller?.Dispose();
+                this.checkedInstaller = null;
+                Directory.CreateDirectory(System.IO.Path.GetDirectoryName(installerPath));
+
+                this.SetInstallerTransferInProgress(true);
+                try
                 {
-                    installerWebClient.DownloadProgressChanged += this.WebClient_DownloadProgressChanged;
-                    await installerWebClient.DownloadFileTaskAsync(uri, installerPath);
+                    // Don't share the web client with the change log download, it doesn't support concurrent operations.
+                    using (WebClient installerWebClient = new WebClient())
+                    {
+                        installerWebClient.DownloadProgressChanged += this.WebClient_DownloadProgressChanged;
+                        await installerWebClient.DownloadFileTaskAsync(uri, installerPath);
+                    }
+                }
+                finally
+                {
+                    this.SetInstallerTransferInProgress(false);
                 }
 
-                this.CheckInstallerFile(installerPath);
+                this.checkedInstaller = this.OpenCheckedInstaller(installerPath);
 
                 this.UpgradeVersionDescription.InstallerDownloadProgress = 100;
             }
@@ -256,8 +276,9 @@ namespace FileConverter.Services
                 this.UpgradeVersionDescription.NeedToUpgrade = false;
                 this.UpgradeVersionDescription.InstallerDownloadProgress = 0;
                 Debug.Log(exception.ToString());
+                UpgradeService.DeleteInstallerFolder(installerPath);
                 Debug.LogError(exception is InvalidDataException ?
-                    "The downloaded File Converter upgrade is not the expected file, so it has been deleted. Try again later." :
+                    "The downloaded File Converter upgrade is not the expected file, so it will not be installed. Try again later." :
                     "Failed to download the new File Converter upgrade. You should try again or download it manually.");
             }
             finally
@@ -266,31 +287,65 @@ namespace FileConverter.Services
             }
         }
 
-        private void CheckInstallerFile(string installerPath)
+        private FileStream OpenCheckedInstaller(string installerPath)
         {
-            string hash;
-            using (SHA256 sha256 = SHA256.Create())
-            using (FileStream stream = File.OpenRead(installerPath))
+            // Other processes can read the file, like the Windows installer, but they can't write, rename or delete it.
+            FileStream stream = new FileStream(installerPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+            try
             {
-                hash = BitConverter.ToString(sha256.ComputeHash(stream)).Replace("-", string.Empty);
-            }
+                string hash;
+                using (SHA256 sha256 = SHA256.Create())
+                {
+                    hash = BitConverter.ToString(sha256.ComputeHash(stream)).Replace("-", string.Empty);
+                }
 
-            // A missing hash is an error too: publish.sh always writes it.
-            string expectedHash = this.UpgradeVersionDescription.InstallerSHA256?.Trim();
-            if (!string.Equals(hash, expectedHash, StringComparison.OrdinalIgnoreCase))
+                // A missing hash is an error too: publish.sh always writes it.
+                string expectedHash = this.UpgradeVersionDescription.InstallerSHA256?.Trim();
+                if (!string.Equals(hash, expectedHash, StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidDataException($"The SHA-256 of the installer is {hash} instead of '{expectedHash}'.");
+                }
+
+                return stream;
+            }
+            catch (Exception)
             {
-                File.Delete(installerPath);
-                throw new InvalidDataException($"The SHA-256 of the installer is {hash} instead of '{expectedHash}'.");
+                stream.Dispose();
+                throw;
+            }
+        }
+
+        private static void DeleteInstallerFolder(string installerPath)
+        {
+            try
+            {
+                Directory.Delete(System.IO.Path.GetDirectoryName(installerPath), recursive: true);
+            }
+            catch (Exception exception)
+            {
+                // For example when an antivirus is reading the file.
+                Debug.Log($"Failed to delete the downloaded installer: {exception.Message}.");
+            }
+        }
+
+        private void SetInstallerTransferInProgress(bool inProgress)
+        {
+            lock (this.downloadProgressLock)
+            {
+                this.installerTransferInProgress = inProgress;
             }
         }
 
         private void WebClient_DownloadProgressChanged(object sender, DownloadProgressChangedEventArgs eventArgs)
         {
-            // Events are raised from the thread pool, a late one should not override a more recent progress.
-            if (this.UpgradeVersionDescription.InstallerDownloadInProgress &&
-                eventArgs.ProgressPercentage > this.UpgradeVersionDescription.InstallerDownloadProgress)
+            // Events are raised from the thread pool, a late one should not override a more recent progress or the result.
+            lock (this.downloadProgressLock)
             {
-                this.UpgradeVersionDescription.InstallerDownloadProgress = eventArgs.ProgressPercentage;
+                if (this.installerTransferInProgress &&
+                    eventArgs.ProgressPercentage > this.UpgradeVersionDescription.InstallerDownloadProgress)
+                {
+                    this.UpgradeVersionDescription.InstallerDownloadProgress = eventArgs.ProgressPercentage;
+                }
             }
         }
     }

@@ -14,11 +14,12 @@ namespace FileConverter.ConversionJobs
 
     public partial class ConversionJob_FFMPEG : ConversionJob
     {
-        private readonly Regex durationRegex = new Regex(@"Duration:\s*([0-9][0-9]):([0-9][0-9]):([0-9][0-9])\.([0-9][0-9]),.*bitrate:\s*([0-9]+) kb\/s");
-        private readonly Regex progressRegex = new Regex(@"size=\s*([0-9]+).*time=([0-9][0-9]):([0-9][0-9]):([0-9][0-9]).([0-9][0-9])\s+bitrate=\s*([0-9]+.[0-9])");
+        private readonly Regex durationRegex = new Regex(@"Duration:\s*([0-9]+):([0-9][0-9]):([0-9][0-9])\.([0-9][0-9]),.*bitrate:\s*([0-9]+) kb\/s");
+        private readonly Regex progressRegex = new Regex(@"size=\s*([0-9]+).*time=([0-9]+):([0-9][0-9]):([0-9][0-9]).([0-9][0-9])\s+bitrate=\s*([0-9]+.[0-9])");
 
         private TimeSpan fileDuration;
         private TimeSpan actualConvertedDuration;
+        private bool isCustomCommand;
 
         private ProcessStartInfo ffmpegProcessStartInfo;
 
@@ -46,6 +47,8 @@ namespace FileConverter.ConversionJobs
                VideoEncodingSpeed.Slower,
                VideoEncodingSpeed.VerySlow,
            };
+
+        public int PassCount => this.ffmpegArgumentStringByPass.Count;
 
         protected virtual string FfmpegPath
         {
@@ -103,14 +106,16 @@ namespace FileConverter.ConversionJobs
             };
 
             this.FillFFMpegArgumentsList();
+            this.StepCount = this.PassCount;
         }
 
         protected virtual void FillFFMpegArgumentsList()
         {
             const string baseArgs = "-n -progress pipe:1";
 
-            bool customCommandEnabled = this.ConversionPreset.GetSettingsValue<bool>(ConversionPreset.ConversionSettingKeys.EnableFFMPEGCustomCommand);
-            if (customCommandEnabled)
+            // Keep the value: the preset can be edited in the settings during the conversion.
+            this.isCustomCommand = this.ConversionPreset.GetSettingsValue<bool>(ConversionPreset.ConversionSettingKeys.EnableFFMPEGCustomCommand);
+            if (this.isCustomCommand)
             {
                 // Custom command override other settings.
                 string customCommand = this.ConversionPreset.GetSettingsValue<string>(ConversionPreset.ConversionSettingKeys.FFMPEGCustomCommand) ?? string.Empty;
@@ -461,6 +466,9 @@ namespace FileConverter.ConversionJobs
 
                 string lastOutput = string.Empty;
 
+                this.Step = index + 1;
+                this.StepProgress = string.Empty;
+                this.Progress = 0f;
                 this.UserState = currentPass.Name;
                 this.ffmpegProcessStartInfo.Arguments = currentPass.Arguments;
 
@@ -555,7 +563,6 @@ namespace FileConverter.ConversionJobs
                 match = this.progressRegex.Match(input);
                 if (match.Success && match.Groups.Count >= 7)
                 {
-                    int size = int.Parse(match.Groups[1].Value);
                     int hours = int.Parse(match.Groups[2].Value);
                     int minutes = int.Parse(match.Groups[3].Value);
                     int seconds = int.Parse(match.Groups[4].Value);
@@ -565,7 +572,7 @@ namespace FileConverter.ConversionJobs
 
                     this.actualConvertedDuration = new TimeSpan(0, hours, minutes, seconds, milliseconds);
 
-                    this.Progress = this.actualConvertedDuration.Ticks / (float)this.fileDuration.Ticks;
+                    this.UpdateProgress(this.actualConvertedDuration);
                     return;
                 }
             }
@@ -587,6 +594,24 @@ namespace FileConverter.ConversionJobs
             }
         }
 
+        private void UpdateProgress(TimeSpan convertedDuration)
+        {
+            if (convertedDuration > this.fileDuration)
+            {
+                convertedDuration = this.fileDuration;
+            }
+
+            // The images have a duration too, but it is meaningless. A custom command can change the duration of the output.
+            if (this.fileDuration.TotalSeconds >= 1 && !this.isCustomCommand)
+            {
+                // The hours of a TimeSpan format restart from zero after one day.
+                string Format(TimeSpan duration) => this.fileDuration.TotalHours >= 1 ? $"{(int)duration.TotalHours}:{duration:mm\\:ss}" : duration.ToString(@"m\:ss");
+                this.StepProgress = $"{Format(convertedDuration)} / {Format(this.fileDuration)}";
+            }
+
+            this.Progress = convertedDuration.Ticks / (float)this.fileDuration.Ticks;
+        }
+
         private struct FFMpegPass
         {
             public string Name;
@@ -602,7 +627,7 @@ namespace FileConverter.ConversionJobs
 
             public FFMpegPass(string arguments)
             {
-                this.Name = "Conversion";
+                this.Name = Properties.Resources.ConversionStateConversion;
                 this.Arguments = arguments;
                 this.FileToDelete = string.Empty;
             }

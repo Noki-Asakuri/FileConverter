@@ -121,6 +121,9 @@ namespace FileConverter.ConversionJobs
                 ConversionPreset intermediatePreset = new ConversionPreset("Pdf to image", this.ConversionPreset, "pdf");
                 this.pdf2ImageConversionJob = ConversionJobFactory.Create(intermediatePreset, this.intermediateFilePath);
                 this.pdf2ImageConversionJob.PrepareConversion(this.OutputFilePaths);
+
+                // Export the document to pdf (generally done to count the pages), then convert the pages.
+                this.StepCount = this.isPdfExported ? 1 : 2;
             }
         }
 
@@ -252,14 +255,9 @@ namespace FileConverter.ConversionJobs
             while (this.pdf2ImageConversionJob.State != ConversionState.Done &&
                    this.pdf2ImageConversionJob.State != ConversionState.Failed)
             {
-                if (this.pdf2ImageConversionJob != null && this.pdf2ImageConversionJob.State == ConversionState.InProgress)
+                if (this.pdf2ImageConversionJob.State == ConversionState.InProgress)
                 {
-                    this.Progress = this.pdf2ImageConversionJob.Progress;
-                }
-
-                if (this.pdf2ImageConversionJob != null && this.pdf2ImageConversionJob.State == ConversionState.InProgress)
-                {
-                    this.Progress = this.pdf2ImageConversionJob.Progress;
+                    this.CopyProgress(this.pdf2ImageConversionJob, this.StepCount - 1);
                     this.UserState = this.pdf2ImageConversionJob.UserState;
                 }
 

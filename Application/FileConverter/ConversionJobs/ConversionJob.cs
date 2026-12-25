@@ -18,6 +18,9 @@ namespace FileConverter.ConversionJobs
         private ConversionState state = ConversionState.Unknown;
         private string errorMessage = string.Empty;
         private string userState = string.Empty;
+        private int step = 1;
+        private int stepCount = 1;
+        private string stepProgress = string.Empty;
         private RelayCommand cancelCommand;
 
         private readonly string initialInputPath;
@@ -36,6 +39,8 @@ namespace FileConverter.ConversionJobs
             this.State = ConversionState.InProgress;
             this.StateFlags = ConversionFlags.None;
             this.Progress = 0.6f;
+            this.StepCount = 2;
+            this.StepProgress = "0:42 / 1:10";
         }
 
         public ConversionJob(ConversionPreset conversionPreset, string inputFilePath)
@@ -130,6 +135,23 @@ namespace FileConverter.ConversionJobs
             }
         }
 
+        /// <summary>
+        /// Gets the details of the progress: the current step when there are several ones, and what has been converted (number of pages, duration).
+        /// </summary>
+        public string ProgressDetails
+        {
+            get
+            {
+                if (this.StepCount <= 1)
+                {
+                    return this.StepProgress;
+                }
+
+                string stepDescription = string.Format(Properties.Resources.ProgressSteps, this.Step, this.StepCount);
+                return string.IsNullOrEmpty(this.StepProgress) ? stepDescription : $"{stepDescription} · {this.StepProgress}";
+            }
+        }
+
         public DateTime StartTime
         {
             get => this.startTime;
@@ -175,6 +197,55 @@ namespace FileConverter.ConversionJobs
         {
             get;
             private set;
+        }
+
+        /// <summary>
+        /// Gets or sets the current step, starting from 1. The progress restarts from zero at each step.
+        /// </summary>
+        protected int Step
+        {
+            get => this.step;
+
+            set
+            {
+                if (this.step == value)
+                {
+                    return;
+                }
+
+                this.step = value;
+                this.NotifyPropertyChanged(nameof(this.ProgressDetails));
+            }
+        }
+
+        protected int StepCount
+        {
+            get => this.stepCount;
+
+            set
+            {
+                this.stepCount = value;
+                this.NotifyPropertyChanged(nameof(this.ProgressDetails));
+            }
+        }
+
+        /// <summary>
+        /// Gets or sets what has been converted during the current step.
+        /// </summary>
+        protected string StepProgress
+        {
+            get => this.stepProgress;
+
+            set
+            {
+                if (this.stepProgress == value)
+                {
+                    return;
+                }
+
+                this.stepProgress = value;
+                this.NotifyPropertyChanged(nameof(this.ProgressDetails));
+            }
         }
 
         protected int CurrentOutputFilePathIndex
@@ -384,6 +455,7 @@ namespace FileConverter.ConversionJobs
             Debug.Log($"Convert file {this.InputFilePath} to {this.OutputFilePath}.");
 
             this.StartTime = DateTime.Now;
+            this.UserState = Properties.Resources.ConversionStateConversion;
             this.State = ConversionState.InProgress;
             
             try
@@ -550,6 +622,18 @@ namespace FileConverter.ConversionJobs
             this.State = ConversionState.Failed;
             this.UserState = Properties.Resources.ConversionStateFailed;
             this.ErrorMessage = exitingMessage;
+        }
+
+        /// <summary>
+        /// Display the progress of a job executed by this one.
+        /// </summary>
+        /// <param name="subJob">The job executed by this one.</param>
+        /// <param name="previousStepCount">The number of steps done before the sub job.</param>
+        protected void CopyProgress(ConversionJob subJob, int previousStepCount)
+        {
+            this.Step = previousStepCount + subJob.Step;
+            this.StepProgress = subJob.StepProgress;
+            this.Progress = subJob.Progress;
         }
 
         protected void NotifyPropertyChanged([CallerMemberName] string propertyName = "")

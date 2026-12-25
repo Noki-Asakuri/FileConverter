@@ -10,7 +10,7 @@ namespace FileConverter.ConversionJobs
     {
         private string intermediateFilePath = string.Empty;
         private ConversionJob pngConversionJob = null;
-        private ConversionJob gifConversionJob = null;
+        private ConversionJob_FFMPEG gifConversionJob = null;
 
         public ConversionJob_Gif(ConversionPreset conversionPreset, string inputFilePath) : base(conversionPreset, inputFilePath)
         {
@@ -64,6 +64,8 @@ namespace FileConverter.ConversionJobs
             ConversionPreset subJobPreset = new ConversionPreset(this.ConversionPreset.ShortName, this.ConversionPreset);
             this.gifConversionJob = new ConversionJob_FFMPEG(subJobPreset, inputFilePath);
             this.gifConversionJob.PrepareConversion(this.OutputFilePath);
+
+            this.StepCount = (this.pngConversionJob != null ? 1 : 0) + this.gifConversionJob.PassCount;
         }
 
         protected override void Convert()
@@ -117,12 +119,12 @@ namespace FileConverter.ConversionJobs
             {
                 if (this.pngConversionJob != null && this.pngConversionJob.State == ConversionState.InProgress)
                 {
-                    this.Progress = this.pngConversionJob.Progress;
+                    this.CopyProgress(this.pngConversionJob, 0);
                 }
 
                 if (this.gifConversionJob != null && this.gifConversionJob.State == ConversionState.InProgress)
                 {
-                    this.Progress = this.gifConversionJob.Progress;
+                    this.CopyProgress(this.gifConversionJob, this.pngConversionJob != null ? 1 : 0);
                     this.UserState = this.gifConversionJob.UserState;
                 }
 

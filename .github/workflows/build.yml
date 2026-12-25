@@ -14,9 +14,11 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 30
     # On the job rather than the workflow: a release waiting for its approval must not block the next builds.
+    # Every integration build has its own group: GitHub cancels the waiting build of a group when another one arrives, and
+    # that one could be the build of a release.
     concurrency:
-      group: build-${{ github.ref }}
-      cancel-in-progress: ${{ github.ref != 'refs/heads/integration' }}
+      group: build-${{ github.ref == 'refs/heads/integration' && github.run_id || github.ref }}
+      cancel-in-progress: true
     outputs:
       new-version: ${{ steps.version.outputs.new }}
     steps:

@@ -30,6 +30,26 @@ function Preset($name, $type, $extension, $action, $settings) {
     "<ConversionPreset Name=`"$name`" OutputType=`"$type`"><InputTypes>$extension</InputTypes><InputPostConversionAction>$action</InputPostConversionAction>$xml<OutputFileNameTemplate>(p)(f)</OutputFileNameTemplate></ConversionPreset>"
 }
 
+# Check the limits of simultaneous conversions. The output is read at the end of the script.
+Copy-Item $bin "$env:RUNNER_TEMP\queue" -Recurse
+$csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+$netstandard = (Get-ChildItem "$env:WINDIR\Microsoft.NET\assembly\GAC_MSIL\netstandard" -Recurse -Filter netstandard.dll | Select-Object -First 1).FullName
+$wpf = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\WPF"
+& $csc -nologo -platform:x64 "-lib:$wpf" "-r:$exe" "-r:$bin\CommunityToolkit.Mvvm.dll" "-r:$netstandard" -r:System.Xaml.dll -r:WindowsBase.dll -r:PresentationCore.dll -r:PresentationFramework.dll "-out:$env:RUNNER_TEMP\queue\queue-test.exe" .github/scripts/queue-test.cs
+if ($LASTEXITCODE -ne 0) { throw 'Can not compile the test of the queue.' }
+Copy-Item "$exe.config" "$env:RUNNER_TEMP\queue\queue-test.exe.config"
+$queueFiles = (New-Item -ItemType Directory "$env:RUNNER_TEMP\queue-files").FullName
+$queue = Start-Process "$env:RUNNER_TEMP\queue\queue-test.exe" -ArgumentList "`"$queueFiles`"" -RedirectStandardOutput "$env:RUNNER_TEMP\queue.txt" -PassThru
+$null = $queue.Handle # Needed to get the exit code.
+
+# Replace Ghostscript by an application that never ends, to check that a bad document doesn't block the other files.
+$stuckBin = "$env:RUNNER_TEMP\stuck"
+Copy-Item $bin $stuckBin -Recurse
+Set-Content "$env:RUNNER_TEMP\stuck.cs" 'class Program { static void Main() { System.Threading.Thread.Sleep(-1); } }'
+Remove-Item "$stuckBin\gswin64c.exe"
+& $csc -nologo "-out:$stuckBin\gswin64c.exe" "$env:RUNNER_TEMP\stuck.cs"
+if ($LASTEXITCODE -ne 0) { throw 'Can not compile the replacement of Ghostscript.' }
+
 # Every output format, with the file to convert.
 $formats = [ordered]@{
     Aac = 'sound.mp3'; Flac = 'sound.mp3'; Mp3 = 'short.mp4'; Ogg = 'sound.mp3'
@@ -99,6 +119,9 @@ function Convert-File($preset, $file) {
     Start-Process $exe -ArgumentList "--conversion-preset `"$preset`" $files" -PassThru
 }
 
+Copy-Item "$dir\document.pdf" "$dir\stuck.pdf"
+Copy-Item "$dir\image.png" "$dir\after.png"
+$stuck = Start-Process "$stuckBin\FileConverter.exe" -ArgumentList "--conversion-preset `"ToWebp`" `"$dir\stuck.pdf`" `"$dir\after.png`"" -PassThru
 $long = Convert-File 'Long' 'long.mp4'
 $wav = Convert-File 'Wav8' 'sound.mp3'
 $fail = Convert-File 'Fail' 'keep.mp4'
@@ -144,15 +167,22 @@ $duration = & "$bin\ffmpeg.exe" -i "$dir\closed.mkv" -c copy -f null - 2>&1 | Ou
 if ($duration -notmatch 'Duration: 00:00:30') { $errors += 'The conversion has not been finished after closing the window.' }
 if (-not $same.WaitForExit(30000)) { $errors += 'Conversion of files with the same name failed.' }
 if (-not $readonly.WaitForExit(30000)) { $errors += 'The conversion is stuck when the input file is read-only.' }
+for ($i = 0; $i -lt 90 -and -not (Test-Path "$dir\after.webp"); $i++) { Start-Sleep 1 }
+if (-not (Test-Path "$dir\after.webp")) { $errors += 'A document that blocks Ghostscript blocks the other files too.' }
+if ($stuck.HasExited) { $errors += 'The application crashed when Ghostscript is stuck.' }
+if (Get-Process gswin64c -ErrorAction SilentlyContinue | Where-Object Path -like "$stuckBin*") { $errors += 'Ghostscript is still running after the timeout.' }
+if (-not $queue.WaitForExit(60000)) { $queue | Stop-Process -Force; $errors += 'The test of the queue is stuck.' }
+elseif ($queue.ExitCode -ne 0) { $errors += 'The limits of simultaneous conversions are wrong.' }
+Get-Content "$env:RUNNER_TEMP\queue.txt" | Select-String 'Queue with|Expected|Exception' | Out-Host
 if ($locked.HasExited) { $errors += 'The application crashed with a locked file.' }
 if ($damaged.HasExited) { $errors += 'The application crashed with a damaged document.' }
 if ($fail.HasExited) { $errors += 'The conversion that should fail did not.' }
-$long, $wav, $fail, $archive, $damaged, $same, $readonly, $locked, $closed, $manyPages, $encoded, $truncated, $photo + $videos.Process + $jobs.Process | Where-Object { -not $_.HasExited } | Stop-Process -Force
+$long, $wav, $fail, $archive, $damaged, $same, $readonly, $locked, $closed, $manyPages, $encoded, $truncated, $photo, $stuck + $videos.Process + $jobs.Process | Where-Object { -not $_.HasExited } | Stop-Process -Force
 Get-Process ffmpeg -ErrorAction SilentlyContinue | Stop-Process -Force
 $lock.Close()
 
 # Check that these jobs really ran and failed, the application could also be frozen.
-foreach ($job in @{ Name = 'fail'; Process = $fail }, @{ Name = 'damaged'; Process = $damaged }, @{ Name = 'locked'; Process = $locked }) {
+foreach ($job in @{ Name = 'fail'; Process = $fail }, @{ Name = 'damaged'; Process = $damaged }, @{ Name = 'locked'; Process = $locked }, @{ Name = 'stuck'; Process = $stuck }) {
     $logs = Get-ChildItem "$env:LOCALAPPDATA\FileConverter\Diagnostics-*-$($job.Process.Id)" | Get-ChildItem -Filter *.log
     if (-not ($logs | Select-String -SimpleMatch 'Conversion Failed.' -List)) { $errors += "The '$($job.Name)' job has not reported its failure." }
 }
@@ -174,6 +204,7 @@ if ($pages -ne 2) { $errors += "Expected 2 images for document.pdf but found $pa
 # The video is only encoded when it is needed.
 $copied = 'The video has been copied without re-encoding'
 $expectedLogs = @(
+    @{ Process = $stuck; Text = "Ghostscript can't count the pages"; Found = $true }
     foreach ($video in $videos) { @{ Process = $video.Process; Text = $copied; Found = [bool]$video.Copied } }
     foreach ($job in $jobs | Where-Object Type -in 'Mp4', 'Mkv') { @{ Process = $job.Process; Text = $copied; Found = $job.Type -eq 'Mp4' } }
     @{ Process = $encoded; Text = $copied; Found = $false }

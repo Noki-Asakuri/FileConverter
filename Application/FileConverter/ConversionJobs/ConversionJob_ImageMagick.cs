@@ -6,6 +6,7 @@ namespace FileConverter.ConversionJobs
     using System.Diagnostics;
     using System.Text.RegularExpressions;
     using System.Threading;
+    using System.Threading.Tasks;
 
     using ImageMagick;
 
@@ -14,6 +15,7 @@ namespace FileConverter.ConversionJobs
     public class ConversionJob_ImageMagick : ConversionJob
     {
         private const float BaseDpiForPdfConversion = 200f;
+        private const int PdfPageCountTimeout = 60000;
         private const int MaximumPdfBatchSize = 4;
         private const int MaximumPdfBatchSizeForHugeFiles = 24;
         private const long MaximumPdfCopiedSize = 10L * 1024 * 1024 * 1024;
@@ -33,13 +35,15 @@ namespace FileConverter.ConversionJobs
         {
         }
 
+        public override ConversionJobCategory Category => ConversionJobCategory.Image;
+
         public static int GetPdfPageCount(string pdfFilePath)
         {
             try
             {
                 return ConversionJob_ImageMagick.QueryPdfPageCount(pdfFilePath);
             }
-            catch (Exception exception)
+            catch (Exception exception) when (!(exception is TimeoutException))
             {
                 Debug.Log($"Can't get the page count, render the document instead: {exception.Message}");
             }
@@ -71,8 +75,23 @@ namespace FileConverter.ConversionJobs
 
             using (Process process = Process.Start(startInfo))
             {
-                string output = process.StandardOutput.ReadToEnd();
-                process.WaitForExit();
+                Task<string> outputTask = process.StandardOutput.ReadToEndAsync();
+                if (!process.WaitForExit(PdfPageCountTimeout))
+                {
+                    try
+                    {
+                        process.Kill();
+                    }
+                    catch (Exception exception)
+                    {
+                        Debug.Log($"Can't stop Ghostscript: {exception.Message}");
+                    }
+
+                    // Rendering the document would probably be stuck too.
+                    throw new TimeoutException($"Ghostscript can't count the pages of '{pdfFilePath}' in {PdfPageCountTimeout / 1000}s.");
+                }
+
+                string output = outputTask.Result;
 
                 Match match = Regex.Match(output, @"PageCount:(\d+)");
                 if (process.ExitCode != 0 || !match.Success || !int.TryParse(match.Groups[1].Value, out int count) || count <= 0)

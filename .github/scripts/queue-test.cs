@@ -1,0 +1,95 @@
+// Run the conversion queue with simulated conversions, as if the computer had more processors than the CI machine.
+// Compiled by smoke-test.ps1 with the compiler of Windows, limited to C# 5.
+using System;
+using System.IO;
+using System.Reflection;
+using System.Threading;
+using FileConverter;
+using FileConverter.ConversionJobs;
+using FileConverter.Services;
+
+class TestSettings : ISettingsService
+{
+    private readonly Settings settings = new Settings();
+    public Settings Settings { get { return this.settings; } }
+    public bool PostInstallationInitialization() { return true; }
+    public void SaveSettings() { }
+    public void RevertSettings() { }
+}
+
+class TestJob : ConversionJob
+{
+    public static readonly int[] Running = new int[3];
+    public static readonly int[] Maximum = new int[3];
+    public static int TotalMaximum;
+    private readonly ConversionJobCategory category;
+
+    public TestJob(ConversionJobCategory category, string path) : base(new ConversionPreset("Test", OutputType.Png, "jpg"), path) { this.category = category; }
+
+    public override ConversionJobCategory Category { get { return this.category; } }
+
+    protected override void Convert()
+    {
+        int index = (int)this.category;
+        lock (Running)
+        {
+            Running[index]++;
+            Maximum[index] = Math.Max(Maximum[index], Running[index]);
+            TotalMaximum = Math.Max(TotalMaximum, Running[0] + Running[1] + Running[2]);
+        }
+
+        Thread.Sleep(1500);
+        File.WriteAllText(this.OutputFilePath, "test");
+        lock (Running) { Running[index]--; }
+    }
+}
+
+class Program
+{
+    static bool succeeded = true;
+
+    static void Check(string folder, int setting, int processors, int others, int images, int heavies, int total)
+    {
+        string name = "setting " + setting + ", " + processors + " processors";
+        Array.Clear(TestJob.Maximum, 0, 3);
+        TestJob.TotalMaximum = 0;
+        TestSettings settings = new TestSettings();
+        settings.Settings.MaximumNumberOfSimultaneousConversions = setting;
+        ConversionService service = (ConversionService)Activator.CreateInstance(
+            typeof(ConversionService), BindingFlags.Instance | BindingFlags.NonPublic, null, new object[] { settings, processors }, null);
+        bool done = false;
+        service.ConversionJobsTerminated += (sender, args) => done = args.AllConversionsSucceed;
+
+        // The limited conversions are first: they should not prevent the other ones from starting.
+        for (int category = 2; category >= 0; category--)
+        {
+            for (int index = 0; index < (category == 2 ? 4 : 18); index++)
+            {
+                string path = Path.Combine(folder, setting + "-" + processors + "-" + category + "-" + index + ".jpg");
+                File.WriteAllText(path, "test");
+                service.RegisterConversionJob(new TestJob((ConversionJobCategory)category, path));
+            }
+        }
+
+        service.ConvertFilesAsync();
+        service.WaitForConversions();
+
+        string result = string.Join(", ", TestJob.Maximum) + ", " + TestJob.TotalMaximum;
+        string expected = others + ", " + images + ", " + heavies + ", " + total;
+        Console.WriteLine("Queue with " + name + ": " + result + " simultaneous conversions (other, image, heavy, total)");
+        if (!done || result != expected)
+        {
+            succeeded = false;
+            Console.WriteLine("Expected " + expected + " (all conversions succeeded: " + done + ")");
+        }
+    }
+
+    static int Main(string[] args)
+    {
+        Check(args[0], 0, 32, 8, 6, 2, 16); // 8 = 16 - 6 - 2
+        Check(args[0], 0, 4, 2, 2, 2, 2);
+        Check(args[0], 8, 32, 8, 8, 4, 8);
+        FileConverter.Diagnostics.Debug.Release();
+        return succeeded ? 0 : 1;
+    }
+}

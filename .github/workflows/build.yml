@@ -46,7 +46,7 @@ jobs:
 
       - name: Run real conversions
         shell: pwsh
-        timeout-minutes: 6
+        timeout-minutes: 8
         run: ./.github/scripts/smoke-test.ps1
 
       - name: Upgrade the previous version

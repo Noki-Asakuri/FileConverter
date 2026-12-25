@@ -28,7 +28,7 @@ namespace FileConverter.ConversionJobs
 
         protected override ApplicationName Application => ApplicationName.Word;
 
-        public override bool IsHeavy => true;
+        public override ConversionJobCategory Category => ConversionJobCategory.Heavy;
 
         protected override bool IsCancelable() => false;
 

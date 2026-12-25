@@ -56,7 +56,7 @@ namespace FileConverter.ConversionJobs
             }
         }
 
-        public override bool IsHeavy
+        public override ConversionJobCategory Category
         {
             get
             {
@@ -67,10 +67,10 @@ namespace FileConverter.ConversionJobs
                     case OutputType.Mp4:
                     case OutputType.Ogv:
                     case OutputType.Webm:
-                        return true;
+                        return ConversionJobCategory.Heavy;
 
                     default:
-                        return false;
+                        return ConversionJobCategory.Default;
                 }
             }
         }

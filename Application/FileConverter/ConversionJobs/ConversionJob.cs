@@ -210,10 +210,9 @@ namespace FileConverter.ConversionJobs
         }
 
         /// <summary>
-        /// Gets a value indicating whether the conversion already uses all the cores or a heavy application. Running a lot of
-        /// them at the same time would only use more memory.
+        /// Gets the category of the conversion, used to limit the number of simultaneous conversions.
         /// </summary>
-        public virtual bool IsHeavy => false;
+        public virtual ConversionJobCategory Category => ConversionJobCategory.Default;
 
         public virtual bool CanStartConversion(ConversionFlags conversionFlags)
         {

@@ -119,7 +119,10 @@ namespace FileConverter.Services
                 using (Stream stream = await client.OpenReadTaskAsync(uri))
                 using (StreamReader reader = new StreamReader(stream))
                 {
-                    this.UpgradeVersionDescription.ChangeLog = reader.ReadToEnd();
+                    string changeLog = await reader.ReadToEndAsync();
+
+                    // A check can have replaced the description in the meantime.
+                    this.UpgradeVersionDescription.ChangeLog = changeLog;
                 }
             }
             catch (Exception)
@@ -173,8 +176,8 @@ namespace FileConverter.Services
             byte[] content;
             using (WebClient client = new WebClient())
             {
-                // The asynchronous requests have no timeout.
-                Task<byte[]> download = client.DownloadDataTaskAsync(uri);
+                // The asynchronous requests have no timeout, and look for the address of the server before returning: don't block the main thread.
+                Task<byte[]> download = Task.Run(() => client.DownloadDataTaskAsync(uri));
                 if (await Task.WhenAny(download, Task.Delay(UpgradeService.VersionDownloadTimeout)) != download)
                 {
                     client.CancelAsync();

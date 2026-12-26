@@ -1,6 +1,6 @@
 # Change Log
 
-## Version 2.5
+## Version 2.4.1
 
 - New: "Check for updates" button in the About tab of the settings.
 - New: The settings open when File Converter is started from the start menu, with the help in a tab.

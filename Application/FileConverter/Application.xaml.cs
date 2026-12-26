@@ -38,8 +38,8 @@ namespace FileConverter
         private static readonly Version Version = new Version()
                                                       {
                                                           Major = 2,
-                                                          Minor = 5,
-                                                          Patch = 0,
+                                                          Minor = 4,
+                                                          Patch = 1,
                                                       };
 
         private bool needToRunConversionThread;

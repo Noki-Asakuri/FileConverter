@@ -202,7 +202,7 @@
     <value>Открыть страницу проекта GitHub</value>
   </data>
   <data name="Help" xml:space="preserve">
-    <value>справка ?</value>
+    <value>Справка</value>
   </data>
   <data name="InputExample" xml:space="preserve">
     <value>Пример исходного файла</value>

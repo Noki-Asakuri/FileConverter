@@ -47,7 +47,6 @@ namespace FileConverter
         private bool isSessionEnding;
         private bool verbose;
         private bool showSettings;
-        private bool showHelp;
 
         [DllImport("kernel32.dll")]
         static extern bool AttachConsole(uint dwProcessId);
@@ -94,14 +93,6 @@ namespace FileConverter
 
             // Navigate to the wanted view.
             INavigationService navigationService = Ioc.Default.GetRequiredService<INavigationService>();
-
-            if (this.showHelp)
-            {
-                ISettingsService settingsService = Ioc.Default.GetRequiredService<ISettingsService>();
-                ThemeManager.Initialize(settingsService.Settings?.Theme ?? ApplicationTheme.System);
-                navigationService.Show(Pages.Help);
-                return;
-            }
 
             if (this.needToRunConversionThread)
             {
@@ -224,7 +215,6 @@ namespace FileConverter
 
             INavigationService navigationService = Ioc.Default.GetRequiredService<INavigationService>();
 
-            navigationService.RegisterPage<HelpWindow>(Pages.Help, false, true);
             navigationService.RegisterPage<MainWindow>(Pages.Main, false, true);
             navigationService.RegisterPage<SettingsWindow>(Pages.Settings, true, true);
             navigationService.RegisterPage<DiagnosticsWindow>(Pages.Diagnostics, true, false);
@@ -254,9 +244,8 @@ namespace FileConverter
 
             if (args.Length == 1)
             {
-                // Display help windows to explain that this application is a context menu extension.
-                this.showHelp = true;
-                return;
+                // The application is a context menu extension: without arguments, there is only the settings and the help to display.
+                this.showSettings = true;
             }
 
             // Parse arguments.
@@ -405,6 +394,7 @@ namespace FileConverter
             if (settingsService.Settings == null)
             {
                 Debug.LogError(errorCode: 0x04, "Can't load File Converter settings. The application will now shutdown, if you want to fix the problem yourself please edit or delete the file: C:\\Users\\UserName\\AppData\\Local\\FileConverter\\Settings.user.xml.");
+                this.showSettings = false;
                 Application.AskForShutdown();
                 return;
             }

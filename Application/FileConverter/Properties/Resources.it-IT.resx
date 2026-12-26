@@ -230,7 +230,7 @@
     <comment>Open GitHub project page</comment>
   </data>
   <data name="Help" xml:space="preserve">
-    <value>aiuto ?</value>
+    <value>Aiuto</value>
     <comment>help ?</comment>
   </data>
   <data name="InputExample" xml:space="preserve">

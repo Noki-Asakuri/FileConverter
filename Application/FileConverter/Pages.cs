@@ -4,7 +4,6 @@ namespace FileConverter
 {
     public static class Pages
     {
-        public const string Help = "Help";
         public const string Main = "Main";
         public const string Settings = "Settings";
         public const string Diagnostics = "Diagnostics";

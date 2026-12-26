@@ -91,9 +91,6 @@ Thanks to Idael Cardoso for his work on CD Audio ripper. [Code project link](htt
 **Markdown.XAML** for markdown rendering in the wpf application.
 Thanks to Bevan Arps for his work on Markdown.XAML. [GitHub link](https://github.com/theunrepentantgeek/Markdown.XAML)
 
-**WpfAnimatedGif** for animated gif rendering in the wpf application.
-Thanks to Thomas Levesque for his work on WpfAnimatedGif. [GitHub link](https://github.com/XamlAnimatedGif/WpfAnimatedGif)
-
 ## License
 
 File Converter is licensed under the GPL version 3 License.

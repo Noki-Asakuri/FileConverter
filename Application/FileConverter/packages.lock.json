@@ -81,12 +81,6 @@
         "resolved": "2.7.2",
         "contentHash": "2mExihaN8BBGG58xUrbdMwRjWlvcxCSFEZd30ChaO3rcTdlLQ9/aRaoqVJ/kIdz7pE+i+42wLQ83xOo7auTDFA=="
       },
-      "WpfAnimatedGif": {
-        "type": "Direct",
-        "requested": "[2.0.2, )",
-        "resolved": "2.0.2",
-        "contentHash": "B0j9SqtThyHVTiOPvu6yR+39Te0g3o+7Jjb+qEm7+Iz1HRqbE5/4QV+ntHWOYYBPOUFr9x1mdzGl/EzWP+nKiA=="
-      },
       "Magick.NET.Core": {
         "type": "Transitive",
         "resolved": "15.1.2",

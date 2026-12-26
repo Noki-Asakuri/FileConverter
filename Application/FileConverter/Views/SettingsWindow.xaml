@@ -488,6 +488,18 @@
                 </ScrollViewer>
             </TabItem>
 
+            <!-- Help -->
+            <TabItem Header="{x:Static project:Resources.Help}">
+                <Border Style="{StaticResource Card}" Padding="20">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Text="{x:Static project:Resources.FileConverterStartHelp1}" TextWrapping="Wrap" FontWeight="SemiBold" FontSize="18" Margin="0,0,0,8" />
+                        <TextBlock DockPanel.Dock="Top" Text="{x:Static project:Resources.FileConverterStartHelp2}" TextWrapping="Wrap" />
+                        <TextBlock DockPanel.Dock="Top" Text="{x:Static project:Resources.FileConverterStartHelp3}" TextWrapping="Wrap" />
+                        <Image Margin="0,14,0,0" Source="/FileConverter;component/Resources/FileConverterUsage.png" Stretch="Uniform" StretchDirection="DownOnly" />
+                    </DockPanel>
+                </Border>
+            </TabItem>
+
             <!-- About -->
             <TabItem Header="{x:Static project:Resources.About}">
                 <Border Style="{StaticResource Card}" Padding="20">

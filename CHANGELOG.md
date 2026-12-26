@@ -1,5 +1,11 @@
 # Change Log
 
+## Version 2.4.1
+
+- New: "Check for updates" button in the About tab of the settings.
+- New: The settings open when File Converter is started from the start menu, with the help in a tab.
+- Fixes: Crash when the settings are closed during the download of an upgrade.
+
 ## Version 2.4
 
 - New: Dark mode. The theme follows Windows by default, and can be changed in the settings.

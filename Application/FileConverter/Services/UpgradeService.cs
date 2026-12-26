@@ -180,7 +180,8 @@ namespace FileConverter.Services
                 Task<byte[]> download = Task.Run(() => client.DownloadDataTaskAsync(uri));
                 if (await Task.WhenAny(download, Task.Delay(UpgradeService.VersionDownloadTimeout)) != download)
                 {
-                    client.CancelAsync();
+                    // Cancelling can wait for the end of the search of the proxy.
+                    _ = Task.Run(() => client.CancelAsync());
                     throw new TimeoutException("The server doesn't answer.");
                 }
 

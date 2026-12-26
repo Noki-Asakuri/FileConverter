@@ -546,6 +546,11 @@
                             <TextBlock Text="{x:Static project:Resources.DonateDescription}" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}" />
                         </DockPanel>
 
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,16">
+                            <Button Command="{Binding CheckForUpgradeCommand, Mode=OneWay}" Content="{x:Static project:Resources.CheckForUpdates}" />
+                            <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap" Style="{StaticResource SecondaryText}" Text="{Binding UpgradeCheckStatus, Mode=OneWay}" />
+                        </DockPanel>
+
                         <TextBlock DockPanel.Dock="Top" Margin="0,0,0,10"
                                    Visibility="{Binding DisplaySeeChangeLogLink, Mode=OneWay, Converter={StaticResource BoolToVisibility}, ConverterParameter=Collapsed}">
                             <Hyperlink Command="{Binding GetChangeLogContentCommand, Mode=OneWay}"><x:Static Member="project:Resources.SeeChangeLog" /></Hyperlink>

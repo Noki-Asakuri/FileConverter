@@ -56,38 +56,31 @@ namespace FileConverter.Services
         
         public async Task<UpgradeVersionDescription> CheckForUpgrade()
         {
-            Task<UpgradeVersionDescription> task = null;
             try
             {
-#if DEBUG
-                task = this.DownloadLatestVersionDescription();
-#else
+#if !DEBUG
                 long fileTime = Registry.GetValue<long>(Registry.Keys.LastUpdateCheckDate);
                 DateTime lastUpdateDateTime = DateTime.FromFileTime(fileTime);
 
                 TimeSpan durationSinceLastUpdate = DateTime.Now.Subtract(lastUpdateDateTime);
-                if (durationSinceLastUpdate > new TimeSpan(1, 0, 0, 0))
+                if (durationSinceLastUpdate <= new TimeSpan(1, 0, 0, 0))
                 {
-                    task = this.DownloadLatestVersionDescription();
+                    return null;
                 }
 #endif
+
+                return await this.CheckForUpgradeNow();
             }
             catch (Exception exception)
             {
-                Diagnostics.Debug.Log($"Failed to check upgrade: {exception.Message}.");
-            }
-
-            if (task == null)
-            {
+                Debug.Log($"Failed to check upgrade: {exception.Message}.");
                 return null;
             }
+        }
 
-            UpgradeVersionDescription versionDescription = await task;
-
-            if (versionDescription == null)
-            {
-                return null;
-            }
+        public async Task<UpgradeVersionDescription> CheckForUpgradeNow()
+        {
+            UpgradeVersionDescription versionDescription = await this.DownloadLatestVersionDescription();
 
             Registry.SetValue(Registry.Keys.LastUpdateCheckDate, DateTime.Now.ToFileTime());
 
@@ -96,6 +89,15 @@ namespace FileConverter.Services
                 return null;
             }
 
+            // Keep the description of an upgrade already found: it contains the state of its download.
+            UpgradeVersionDescription current = this.UpgradeVersionDescription;
+            if (current.NeedToUpgrade || current.InstallerDownloadInProgress || current.LatestVersion >= versionDescription.LatestVersion)
+            {
+                return current;
+            }
+
+            // The change log can already be displayed in the settings.
+            versionDescription.ChangeLog = current.ChangeLog;
             this.UpgradeVersionDescription = versionDescription;
 
             this.NewVersionAvailable?.Invoke(this, versionDescription);
@@ -174,11 +176,10 @@ namespace FileConverter.Services
             Uri uri = new Uri(UpgradeService.BaseURI + "version.xml");
 #endif
 
-            UpgradeVersionDescription description = null;
-            try
+            // Don't share the web client with the change log download, it doesn't support concurrent operations.
+            using (WebClient client = new WebClient())
+            using (Stream stream = await client.OpenReadTaskAsync(uri))
             {
-                Stream stream = await this.webClient.OpenReadTaskAsync(uri);
-
                 XmlRootAttribute xmlRoot = new XmlRootAttribute
                 {
                     ElementName = "Version"
@@ -194,16 +195,9 @@ namespace FileConverter.Services
 
                 using (XmlReader xmlReader = XmlReader.Create(stream, xmlReaderSettings))
                 {
-                    description = (UpgradeVersionDescription)serializer.Deserialize(xmlReader);
+                    return (UpgradeVersionDescription)serializer.Deserialize(xmlReader);
                 }
             }
-            catch (Exception)
-            {
-                Debug.Log("Error while retrieving change log.");
-                return null;
-            }
-
-            return description;
         }
 
         private async Task DownloadInstaller()

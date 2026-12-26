@@ -5,7 +5,9 @@ namespace FileConverter.Views
     using System;
     using System.ComponentModel;
     using System.Windows;
+    using System.Windows.Automation.Peers;
     using System.Windows.Controls;
+    using System.Windows.Data;
     using System.Windows.Input;
     using System.Windows.Media;
 
@@ -339,6 +341,12 @@ namespace FileConverter.Views
             }
 
             return null;
+        }
+
+        private void UpgradeCheckStatus_TargetUpdated(object sender, DataTransferEventArgs args)
+        {
+            // Let the screen readers announce the result.
+            UIElementAutomationPeer.CreatePeerForElement((UIElement)sender)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
         }
 
         private void SelectedPresetName_OnLoaded(object sender, RoutedEventArgs e)

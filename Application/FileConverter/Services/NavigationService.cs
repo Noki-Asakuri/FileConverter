@@ -35,6 +35,13 @@ namespace FileConverter.Services
 
                 if (pageInfo.Showed)
                 {
+                    // The window can be behind another one.
+                    if (pageInfo.Instance.WindowState == WindowState.Minimized)
+                    {
+                        SystemCommands.RestoreWindow(pageInfo.Instance);
+                    }
+
+                    pageInfo.Instance.Activate();
                     return;
                 }
 

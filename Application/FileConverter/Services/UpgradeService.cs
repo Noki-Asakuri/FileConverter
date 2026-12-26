@@ -12,7 +12,6 @@ namespace FileConverter.Services
 
     using CommunityToolkit.Mvvm.ComponentModel;
 
-    using FileConverter.Annotations;
     using FileConverter.Diagnostics;
 
     public class UpgradeService : ObservableObject, IUpgradeService
@@ -24,8 +23,7 @@ namespace FileConverter.Services
 
         private const string InstallerFileName = "FileConverter-setup.msi";
 
-        [NotNull]
-        private readonly WebClient webClient = new WebClient();
+        private static readonly TimeSpan VersionDownloadTimeout = TimeSpan.FromSeconds(30);
 
         private readonly object downloadProgressLock = new object();
 
@@ -84,16 +82,16 @@ namespace FileConverter.Services
 
             Registry.SetValue(Registry.Keys.LastUpdateCheckDate, DateTime.Now.ToFileTime());
 
+            // Keep the description of an upgrade already started: it contains the state of its download.
+            UpgradeVersionDescription current = this.UpgradeVersionDescription;
+            if (current.NeedToUpgrade || current.InstallerDownloadInProgress)
+            {
+                return current;
+            }
+
             if (versionDescription.LatestVersion <= Application.ApplicationVersion)
             {
                 return null;
-            }
-
-            // Keep the description of an upgrade already found: it contains the state of its download.
-            UpgradeVersionDescription current = this.UpgradeVersionDescription;
-            if (current.NeedToUpgrade || current.InstallerDownloadInProgress || current.LatestVersion >= versionDescription.LatestVersion)
-            {
-                return current;
             }
 
             // The change log can already be displayed in the settings.
@@ -116,13 +114,9 @@ namespace FileConverter.Services
             Uri uri = new Uri(UpgradeService.BaseURI + "CHANGELOG.md");
             try
             {
-                Task<Stream> openReadTaskAsync = this.webClient.OpenReadTaskAsync(uri);
-                if (openReadTaskAsync == null)
-                {
-                    return null;
-                }
-
-                Stream stream = await openReadTaskAsync;
+                // The settings and the upgrade window can both download the change log: a web client doesn't support concurrent operations.
+                using (WebClient client = new WebClient())
+                using (Stream stream = await client.OpenReadTaskAsync(uri))
                 using (StreamReader reader = new StreamReader(stream))
                 {
                     this.UpgradeVersionDescription.ChangeLog = reader.ReadToEnd();
@@ -176,27 +170,42 @@ namespace FileConverter.Services
             Uri uri = new Uri(UpgradeService.BaseURI + "version.xml");
 #endif
 
-            // Don't share the web client with the change log download, it doesn't support concurrent operations.
+            byte[] content;
             using (WebClient client = new WebClient())
-            using (Stream stream = await client.OpenReadTaskAsync(uri))
             {
-                XmlRootAttribute xmlRoot = new XmlRootAttribute
+                // The asynchronous requests have no timeout.
+                Task<byte[]> download = client.DownloadDataTaskAsync(uri);
+                if (await Task.WhenAny(download, Task.Delay(UpgradeService.VersionDownloadTimeout)) != download)
                 {
-                    ElementName = "Version"
-                };
-
-                XmlSerializer serializer = new XmlSerializer(typeof(UpgradeVersionDescription), xmlRoot);
-
-                XmlReaderSettings xmlReaderSettings = new XmlReaderSettings
-                {
-                    IgnoreWhitespace = true,
-                    IgnoreComments = true
-                };
-
-                using (XmlReader xmlReader = XmlReader.Create(stream, xmlReaderSettings))
-                {
-                    return (UpgradeVersionDescription)serializer.Deserialize(xmlReader);
+                    client.CancelAsync();
+                    throw new TimeoutException("The server doesn't answer.");
                 }
+
+                content = await download;
+            }
+
+            XmlRootAttribute xmlRoot = new XmlRootAttribute
+            {
+                ElementName = "Version"
+            };
+
+            XmlSerializer serializer = new XmlSerializer(typeof(UpgradeVersionDescription), xmlRoot);
+
+            XmlReaderSettings xmlReaderSettings = new XmlReaderSettings
+            {
+                IgnoreWhitespace = true,
+                IgnoreComments = true
+            };
+
+            using (XmlReader xmlReader = XmlReader.Create(new MemoryStream(content), xmlReaderSettings))
+            {
+                UpgradeVersionDescription description = (UpgradeVersionDescription)serializer.Deserialize(xmlReader);
+                if (description == null || description.LatestVersion == default(FileConverter.Version))
+                {
+                    throw new InvalidDataException("The latest version is missing.");
+                }
+
+                return description;
             }
         }
 

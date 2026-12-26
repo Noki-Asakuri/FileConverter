@@ -9,6 +9,7 @@ namespace FileConverter.ViewModels
     using System.Diagnostics;
     using System.Globalization;
     using System.Linq;
+    using System.Threading.Tasks;
     using System.Windows.Data;
     using System.Windows.Input;
 
@@ -33,9 +34,11 @@ namespace FileConverter.ViewModels
         private PresetNode selectedPreset;
         private Settings settings;
         private bool displaySeeChangeLogLink = true;
+        private string upgradeCheckStatus;
 
         private RelayCommand<string> openUrlCommand;
         private RelayCommand getChangeLogContentCommand;
+        private AsyncRelayCommand checkForUpgradeCommand;
         private RelayCommand createFolderCommand;
         private RelayCommand newPresetCommand;
         private RelayCommand duplicatePresetCommand;
@@ -58,6 +61,7 @@ namespace FileConverter.ViewModels
         public SettingsViewModel()
         {
             this.getChangeLogContentCommand = new RelayCommand(this.DownloadChangeLogAction);
+            this.checkForUpgradeCommand = new AsyncRelayCommand(this.CheckForUpgrade);
             this.openUrlCommand = new RelayCommand<string>((url) => Process.Start(url));
             this.createFolderCommand = new RelayCommand(this.CreateFolder);
             this.newPresetCommand = new RelayCommand(() => this.AddNewPreset(false));
@@ -287,6 +291,22 @@ namespace FileConverter.ViewModels
             }
         }
         
+        /// <summary>
+        /// Gets the progress or the result of the last check asked by the user, null when there is none.
+        /// </summary>
+        public string UpgradeCheckStatus
+        {
+            get => this.upgradeCheckStatus;
+
+            private set
+            {
+                this.upgradeCheckStatus = value;
+                this.OnPropertyChanged();
+            }
+        }
+
+        public ICommand CheckForUpgradeCommand => this.checkForUpgradeCommand;
+
         public ICommand GetChangeLogContentCommand => this.getChangeLogContentCommand;
 
         public ICommand OpenUrlCommand => this.openUrlCommand;
@@ -406,6 +426,32 @@ namespace FileConverter.ViewModels
                 // Show the result immediately. The previous theme is restored if the settings are not saved.
                 ThemeManager.Theme = this.settings.Theme;
             }
+        }
+
+        private async Task CheckForUpgrade()
+        {
+            this.UpgradeCheckStatus = Properties.Resources.CheckingForUpdates;
+
+            UpgradeVersionDescription upgrade;
+            try
+            {
+                upgrade = await Ioc.Default.GetRequiredService<IUpgradeService>().CheckForUpgradeNow();
+            }
+            catch (Exception exception)
+            {
+                Diagnostics.Debug.Log($"Failed to check upgrade: {exception}");
+                this.UpgradeCheckStatus = Properties.Resources.CheckForUpdatesFailed;
+                return;
+            }
+
+            if (upgrade == null)
+            {
+                this.UpgradeCheckStatus = Properties.Resources.ApplicationUpToDate;
+                return;
+            }
+
+            this.UpgradeCheckStatus = Properties.Resources.UpgradeAvailable;
+            Ioc.Default.GetRequiredService<INavigationService>().Show(Pages.Upgrade);
         }
 
         private void DownloadChangeLogAction()

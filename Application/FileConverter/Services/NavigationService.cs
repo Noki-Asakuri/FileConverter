@@ -35,12 +35,19 @@ namespace FileConverter.Services
 
                 if (pageInfo.Showed)
                 {
+                    // The window can be behind another one.
+                    if (pageInfo.Instance.WindowState == WindowState.Minimized)
+                    {
+                        SystemCommands.RestoreWindow(pageInfo.Instance);
+                    }
+
+                    pageInfo.Instance.Activate();
                     return;
                 }
 
                 pageInfo.Showed = true;
 
-                if (pageInfo.Instance == null || !pageInfo.Instance.IsLoaded)
+                if (pageInfo.Instance == null)
                 {
                     pageInfo.Instance = Activator.CreateInstance(pageInfo.Type) as Window;
                     ThemeManager.RegisterWindow(pageInfo.Instance);
@@ -83,6 +90,10 @@ namespace FileConverter.Services
                 }
 
                 pageInfo.Showed = false;
+
+                // A closed window can't be shown again, and it is still loaded while it is closing.
+                Window window = pageInfo.Instance;
+                pageInfo.Instance = null;
                 
                 Diagnostics.Debug.Log($"Close page {pageKey}.");
 
@@ -95,7 +106,7 @@ namespace FileConverter.Services
 
                 if (!alreadyClosing)
                 {
-                    pageInfo.Instance.Close();
+                    window.Close();
                 }
 
                 this.numberOfPageShowed--;

@@ -344,7 +344,7 @@
     <Resource Include="Resources\GitHub-Documentation-Icon.png" />
   </ItemGroup>
   <ItemGroup>
-    <Resource Include="Resources\FileConverterUsage.gif" />
+    <Resource Include="Resources\FileConverterUsage.png" />
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Resources\WebSite-Icon.png" />
@@ -388,9 +388,6 @@
     </PackageReference>
     <PackageReference Include="SharpShell">
       <Version>2.7.2</Version>
-    </PackageReference>
-    <PackageReference Include="WpfAnimatedGif">
-      <Version>2.0.2</Version>
     </PackageReference>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />

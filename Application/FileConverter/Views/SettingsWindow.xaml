@@ -9,7 +9,6 @@
         xmlns:behaviors="http://schemas.microsoft.com/xaml/behaviors"
         xmlns:generic="clr-namespace:FileConverter.ValueConverters.Generic"
         xmlns:controls="clr-namespace:FileConverter.Controls"
-        xmlns:gif="http://wpfanimatedgif.codeplex.com"
         x:Class="FileConverter.Views.SettingsWindow"
         Style="{StaticResource WindowStyle}"
         MinWidth="800" MinHeight="600" 
@@ -496,7 +495,7 @@
                         <TextBlock DockPanel.Dock="Top" Text="{x:Static project:Resources.FileConverterStartHelp1}" TextWrapping="Wrap" FontWeight="SemiBold" FontSize="18" Margin="0,0,0,8" />
                         <TextBlock DockPanel.Dock="Top" Text="{x:Static project:Resources.FileConverterStartHelp2}" TextWrapping="Wrap" />
                         <TextBlock DockPanel.Dock="Top" Text="{x:Static project:Resources.FileConverterStartHelp3}" TextWrapping="Wrap" />
-                        <Image Margin="0,14,0,0" gif:ImageBehavior.AnimatedSource="/FileConverter;component/Resources/FileConverterUsage.gif" Stretch="Uniform" StretchDirection="DownOnly" />
+                        <Image Margin="0,14,0,0" Source="/FileConverter;component/Resources/FileConverterUsage.png" Stretch="Uniform" StretchDirection="DownOnly" />
                     </DockPanel>
                 </Border>
             </TabItem>

@@ -176,9 +176,6 @@
             <Component Guid="{92FE38C7-EE75-4F85-BA97-C221E132853F}">
                 <File Id="yeti.mmedia.dll" KeyPath="yes" Source="$(var.FileConverter.TargetDir)yeti.mmedia.dll" Checksum="yes" />
             </Component>
-            <Component Guid="{6268D6C0-42D8-4487-AC4B-33C9874C9E2F}">
-                <File Id="WpfAnimatedGif.dll" KeyPath="yes" Source="$(var.FileConverter.TargetDir)WpfAnimatedGif.dll" Checksum="yes" />
-            </Component>
             
             <!-- Configuration and documentation -->
             <Component Guid="{AD58807A-2AE2-48BE-AB55-9BDE9BBE37F3}">

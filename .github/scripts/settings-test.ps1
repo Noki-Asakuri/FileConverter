@@ -76,12 +76,6 @@ Set-UserSettings 1 @(
 )
 Complete-Installation
 
-# Without flac, this preset is the same as in the version 1.2.3, but it is still modified by the user.
-[xml]$settings = Get-Content $settingsPath -Raw
-$flac = $settings.SelectSingleNode("//ConversionPreset[@Name='To Flac']/InputTypes[.='flac']")
-$flac.ParentNode.RemoveChild($flac) | Out-Null
-$settings.Save($settingsPath)
-
 $screenshots = (New-Item -ItemType Directory "$env:RUNNER_TEMP\screenshots" -Force).FullName
 $process = Start-Process $exe -ArgumentList '--settings' -PassThru
 try {
@@ -128,6 +122,11 @@ try {
     Save-Screenshot 'avif'
     Select-Preset 'To Png'
     Set-Dpi '400'
+    # Without flac, this preset is the same as in the version 1.2.3, but it is still modified by the user.
+    Select-Preset 'To Flac'
+    $toggle = (Find-Element $window 'CheckBox' 'flac').GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern)
+    Assert-Equal $toggle.Current.ToggleState 'On' 'The state of flac'
+    $toggle.Toggle()
 
     (Find-Element $window 'Button' 'Save').GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
     if (-not $process.WaitForExit(15000)) { throw 'The settings window is still open after the save.' }

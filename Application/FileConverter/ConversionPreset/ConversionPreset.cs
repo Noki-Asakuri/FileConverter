@@ -510,6 +510,7 @@ namespace FileConverter
                     this.InitializeSettingsValue(ConversionPreset.ConversionSettingKeys.ImageRotation, "0");
                     this.InitializeSettingsValue(ConversionPreset.ConversionSettingKeys.ImageClampSizePowerOf2, "False");
                     this.InitializeSettingsValue(ConversionPreset.ConversionSettingKeys.ImageMaximumSize, "0");
+                    this.InitializeSettingsValue(ConversionPreset.ConversionSettingKeys.DocumentDpi, "200");
                     break;
 
                 case OutputType.Gif:
@@ -523,6 +524,7 @@ namespace FileConverter
                     this.InitializeSettingsValue(ConversionPreset.ConversionSettingKeys.ImageRotation, "0");
                     this.InitializeSettingsValue(ConversionPreset.ConversionSettingKeys.ImageClampSizePowerOf2, "False");
                     this.InitializeSettingsValue(ConversionPreset.ConversionSettingKeys.ImageMaximumSize, "0");
+                    this.InitializeSettingsValue(ConversionPreset.ConversionSettingKeys.DocumentDpi, "200");
                     break;
 
                 case OutputType.Jpg:
@@ -531,6 +533,7 @@ namespace FileConverter
                     this.InitializeSettingsValue(ConversionPreset.ConversionSettingKeys.ImageRotation, "0");
                     this.InitializeSettingsValue(ConversionPreset.ConversionSettingKeys.ImageClampSizePowerOf2, "False");
                     this.InitializeSettingsValue(ConversionPreset.ConversionSettingKeys.ImageMaximumSize, "0");
+                    this.InitializeSettingsValue(ConversionPreset.ConversionSettingKeys.DocumentDpi, "200");
                     break;
 
                 case OutputType.Webp:
@@ -539,6 +542,7 @@ namespace FileConverter
                     this.InitializeSettingsValue(ConversionPreset.ConversionSettingKeys.ImageRotation, "0");
                     this.InitializeSettingsValue(ConversionPreset.ConversionSettingKeys.ImageClampSizePowerOf2, "False");
                     this.InitializeSettingsValue(ConversionPreset.ConversionSettingKeys.ImageMaximumSize, "0");
+                    this.InitializeSettingsValue(ConversionPreset.ConversionSettingKeys.DocumentDpi, "200");
                     break;
 
                 case OutputType.Ico:
@@ -610,6 +614,7 @@ namespace FileConverter
             public const string ImageRotation = "ImageRotation";
             public const string ImageClampSizePowerOf2 = "ImageClampSizePowerOf2";
             public const string ImageMaximumSize = "ImageMaximumSize";
+            public const string DocumentDpi = "DocumentDpi";
             public const string VideoQuality = "VideoQuality";
             public const string VideoEncodingSpeed = "VideoEncodingSpeed";
             public const string VideoScale = "VideoScale";

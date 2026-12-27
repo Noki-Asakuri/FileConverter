@@ -120,7 +120,8 @@ namespace FileConverter.Services
             }
             catch (Exception exception)
             {
-                // Not displayed: the settings can be saved anyway.
+                // Not displayed: the settings can be saved anyway. The next upgrade will detect them.
+                this.Settings.ModifiedPresetsDetected = false;
                 Debug.Log($"Can't detect the modified presets. {exception.Message}");
             }
 

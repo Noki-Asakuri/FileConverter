@@ -14,6 +14,20 @@ namespace FileConverter
             }
         }
         
+        public static void LoadFromResource<T>(string root, string resourceName, out T deserializedObject)
+        {
+            using (System.IO.Stream stream = typeof(XmlHelpers).Assembly.GetManifestResourceStream(resourceName))
+            using (System.IO.StreamReader reader = new System.IO.StreamReader(stream))
+            {
+                FileConverterExtension.XmlHelpers.Load(root, reader, out deserializedObject);
+            }
+
+            if (deserializedObject is IXmlSerializable xmlSerializableObject)
+            {
+                xmlSerializableObject.OnDeserializationComplete();
+            }
+        }
+
         public static void SaveToFile<T>(string root, string path, T objectToSerialize)
         {
             try

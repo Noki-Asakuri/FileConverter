@@ -19,7 +19,6 @@
     <generic:CollectionContainsElementToBool x:Key="CollectionContainsElementToBool"/>
     <generic:FormatStringConverter x:Key="FormatStringConverter"/>
     <valueConverters:OutputTypeEnumToViewModel x:Key="OutputTypeEnumToViewModel"/>
-    <valueConverters:ConversionSettingsToString x:Key="ConversionSettingsToString"/>
     <valueConverters:ConversionSettingsRelevant x:Key="ConversionSettingsRelevant"/>
     <valueConverters:HardwareAccelerationModeToString x:Key="HardwareAccelerationModeToString"/>
 
@@ -560,14 +559,8 @@
                     <ColumnDefinition Width="80"/>
                 </Grid.ColumnDefinitions>
                 <Slider Grid.Column="0" AutomationProperties.Name="{x:Static project:Resources.DocumentDpi}" Value="{Binding Settings, ConverterParameter=DocumentDpi|System.Double, ConverterCulture={x:Static globalization:CultureInfo.InvariantCulture}, Converter={StaticResource ConversionSettingsToValueType}, Mode=TwoWay}" Margin="0,2,0,0" VerticalAlignment="Center" IsSnapToTickEnabled="True" Minimum="72" Maximum="600" SmallChange="25" LargeChange="100" TickPlacement="BottomRight" Ticks="72 100 150 200 250 300 350 400 450 500 550 600" Foreground="{DynamicResource AccentTextBrush}"/>
-                <!--Any value can be typed, not only the ones of the slider. It is applied immediately: nothing is lost when another preset is selected.-->
-                <TextBox Grid.Column="1" Margin="4,2,0,2" VerticalAlignment="Center" AutomationProperties.Name="{x:Static project:Resources.DocumentDpi}">
-                    <Binding Path="Settings" ConverterParameter="DocumentDpi" Converter="{StaticResource ConversionSettingsToString}" Mode="TwoWay" UpdateSourceTrigger="PropertyChanged">
-                        <Binding.ValidationRules>
-                            <views:WholeNumberValidationRule Minimum="72" Maximum="600"/>
-                        </Binding.ValidationRules>
-                    </Binding>
-                </TextBox>
+                <!--Any value can be typed, not only the ones of the slider.-->
+                <controls:DocumentDpiTextBox Grid.Column="1" Margin="4,2,0,2" VerticalAlignment="Center" AutomationProperties.Name="{x:Static project:Resources.DocumentDpi}"/>
             </Grid>
             <!--Rotate-->
             <Label Content="{x:Static project:Resources.Rotate}" Grid.Row="3" Grid.Column="0" HorizontalAlignment="Right"/>
@@ -628,14 +621,8 @@
                     <ColumnDefinition Width="80"/>
                 </Grid.ColumnDefinitions>
                 <Slider Grid.Column="0" AutomationProperties.Name="{x:Static project:Resources.DocumentDpi}" Value="{Binding Settings, ConverterParameter=DocumentDpi|System.Double, ConverterCulture={x:Static globalization:CultureInfo.InvariantCulture}, Converter={StaticResource ConversionSettingsToValueType}, Mode=TwoWay}" Margin="0,2,0,0" VerticalAlignment="Center" IsSnapToTickEnabled="True" Minimum="72" Maximum="600" SmallChange="25" LargeChange="100" TickPlacement="BottomRight" Ticks="72 100 150 200 250 300 350 400 450 500 550 600" Foreground="{DynamicResource AccentTextBrush}"/>
-                <!--Any value can be typed, not only the ones of the slider. It is applied immediately: nothing is lost when another preset is selected.-->
-                <TextBox Grid.Column="1" Margin="4,2,0,2" VerticalAlignment="Center" AutomationProperties.Name="{x:Static project:Resources.DocumentDpi}">
-                    <Binding Path="Settings" ConverterParameter="DocumentDpi" Converter="{StaticResource ConversionSettingsToString}" Mode="TwoWay" UpdateSourceTrigger="PropertyChanged">
-                        <Binding.ValidationRules>
-                            <views:WholeNumberValidationRule Minimum="72" Maximum="600"/>
-                        </Binding.ValidationRules>
-                    </Binding>
-                </TextBox>
+                <!--Any value can be typed, not only the ones of the slider.-->
+                <controls:DocumentDpiTextBox Grid.Column="1" Margin="4,2,0,2" VerticalAlignment="Center" AutomationProperties.Name="{x:Static project:Resources.DocumentDpi}"/>
             </Grid>
             <!--Rotate-->
             <Label Content="{x:Static project:Resources.Rotate}" Grid.Row="2" Grid.Column="0" HorizontalAlignment="Right"/>

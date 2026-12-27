@@ -53,6 +53,13 @@ function Set-Dpi($text) {
     $box.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue($text)
     Start-Sleep -Milliseconds 200
 }
+# With the keyboard: each character changes the value.
+function Enter-Dpi($text) {
+    (Find-Element $window 'Edit' 'PDF DPI :').SetFocus()
+    [Windows.Forms.SendKeys]::SendWait('^a{BACKSPACE}' + $text)
+    Start-Sleep -Milliseconds 300
+    Assert-Equal (Get-Dpi) $text 'The typed text'
+}
 function Get-SliderDpi { (Find-Element $window 'Slider' 'PDF DPI :').GetCurrentPattern([Windows.Automation.RangeValuePattern]::Pattern).Current.Value }
 function Assert-Equal($value, $expected, $title) { if ("$value" -ne "$expected") { throw "$title is '$value' instead of '$expected'." } }
 function Save-Screenshot($name) {
@@ -78,17 +85,17 @@ try {
 
     Select-Preset 'PngA'
     Assert-Equal (Get-Dpi) 200 'The default resolution'
-    foreach ($text in '1200', '30', '250.5', 'abc', '') {
-        Set-Dpi $text
+    foreach ($text in '1200', '800', '30', '250.5', 'abc', '') {
+        Enter-Dpi $text
         Assert-Equal (Get-SliderDpi) 200 "The resolution after typing '$text'"
     }
-    Set-Dpi '1200'
+    Enter-Dpi '1200'
     Save-Screenshot 'invalid'
     # The invalid text should not stay when another preset is selected.
     Select-Preset 'PngB'
     Assert-Equal (Get-Dpi) 200 'The resolution of PngB after an invalid text'
     Select-Preset 'PngA'
-    Set-Dpi '300'
+    Enter-Dpi '300'
     Select-Preset 'PngB'
     Assert-Equal (Get-Dpi) 200 'The resolution of PngB after the change of PngA'
 
@@ -103,6 +110,9 @@ try {
     }
     Set-Dpi '350'
     Save-Screenshot 'png'
+    # The last valid value is kept, not the beginning of the invalid one.
+    Enter-Dpi '1200'
+    Assert-Equal (Get-SliderDpi) 350 'The resolution after typing 350 then 1200'
     Select-Preset 'AvifA'
     Set-Dpi '250'
     Save-Screenshot 'avif'
@@ -131,4 +141,20 @@ foreach ($step in 'save', 'upgrade') {
     $modified = $settings.SelectNodes("//ConversionPreset[not(@IsDefaultSettings='true')]") | ForEach-Object { $_.GetAttribute('Name') } | Sort-Object
     Assert-Equal ($modified -join ', ') 'AvifA, PngA, PngB, To Png' "The list of the modified presets after the $step"
 }
+# The default presets of the older versions are replaced, except the modified one.
+$expected = @(([xml](Get-Content "$(Split-Path $exe)\Settings.default.xml" -Raw)).SelectNodes('//ConversionPreset') | ForEach-Object { $_.GetAttribute('Name') }).Count
+[xml]$settings = Get-Content 'Application/FileConverter/Settings.previous.xml' -Raw
+$settings.DocumentElement.SetAttribute('SerializationVersion', '4')
+$names = @{}
+foreach ($preset in @($settings.SelectNodes('//ConversionPreset'))) {
+    if ($names[$preset.GetAttribute('Name')]) { $preset.ParentNode.RemoveChild($preset) | Out-Null } else { $names[$preset.GetAttribute('Name')] = $true }
+}
+$settings.SelectSingleNode("//ConversionPreset[@Name='To Jpg']/Settings[@Key='ImageQuality']").SetAttribute('Value', '77')
+$settings.Save($settingsPath)
+Complete-Installation
+[xml]$settings = Get-Content $settingsPath -Raw
+$modified = $settings.SelectNodes("//ConversionPreset[not(@IsDefaultSettings='true')]") | ForEach-Object { $_.GetAttribute('Name') }
+Assert-Equal ($modified -join ', ') 'To Jpg' 'The list of the modified presets after the upgrade of an old version'
+Assert-Equal $settings.SelectNodes('//ConversionPreset').Count $expected 'The number of presets after the upgrade of an old version'
+
 Write-Host 'The resolution of the documents can be changed in the settings.'

@@ -16,6 +16,14 @@ namespace FileConverterExtension
                 throw new ArgumentNullException(nameof(path));
             }
 
+            using (StreamReader reader = new StreamReader(path))
+            {
+                Load(root, reader, out deserializedObject);
+            }
+        }
+
+        public static void Load<T>(string root, TextReader reader, out T deserializedObject)
+        {
             XmlRootAttribute xmlRoot = new XmlRootAttribute
             {
                 ElementName = root
@@ -23,18 +31,15 @@ namespace FileConverterExtension
 
             XmlSerializer serializer = new XmlSerializer(typeof(T), xmlRoot);
 
-            using (StreamReader reader = new StreamReader(path))
+            XmlReaderSettings xmlReaderSettings = new XmlReaderSettings
             {
-                XmlReaderSettings xmlReaderSettings = new XmlReaderSettings
-                {
-                    IgnoreWhitespace = true,
-                    IgnoreComments = true
-                };
+                IgnoreWhitespace = true,
+                IgnoreComments = true
+            };
 
-                using (XmlReader xmlReader = XmlReader.Create(reader, xmlReaderSettings))
-                {
-                    deserializedObject = (T)serializer.Deserialize(xmlReader);
-                }
+            using (XmlReader xmlReader = XmlReader.Create(reader, xmlReaderSettings))
+            {
+                deserializedObject = (T)serializer.Deserialize(xmlReader);
             }
         }
         

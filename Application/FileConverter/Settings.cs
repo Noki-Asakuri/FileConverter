@@ -44,11 +44,16 @@ namespace FileConverter
         /// </summary>
         public void DetectModifiedPresets(Settings defaultSettings)
         {
+            // The default presets of an older version are not modified ones: they have to be replaced by the new ones.
+            XmlHelpers.LoadFromResource<Settings>("Settings", "Settings.previous.xml", out Settings previousSettings);
+
             this.Clean();
             defaultSettings.Clean();
+            previousSettings.Clean();
             foreach (ConversionPreset preset in this.conversionPresets)
             {
-                if (preset.IsDefaultSettings && !defaultSettings.conversionPresets.Any(preset.HasSameContent))
+                if (preset.IsDefaultSettings && !defaultSettings.conversionPresets.Any(preset.HasSameContent) &&
+                    !previousSettings.conversionPresets.Any(preset.HasSameContent))
                 {
                     preset.IsDefaultSettings = false;
                 }

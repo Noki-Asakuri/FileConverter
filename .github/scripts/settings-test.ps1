@@ -76,6 +76,12 @@ Set-UserSettings 1 @(
 )
 Complete-Installation
 
+# Without flac, this preset is the same as in the version 1.2.3, but it is still modified by the user.
+[xml]$settings = Get-Content $settingsPath -Raw
+$flac = $settings.SelectSingleNode("//ConversionPreset[@Name='To Flac']/InputTypes[.='flac']")
+$flac.ParentNode.RemoveChild($flac) | Out-Null
+$settings.Save($settingsPath)
+
 $screenshots = (New-Item -ItemType Directory "$env:RUNNER_TEMP\screenshots" -Force).FullName
 $process = Start-Process $exe -ArgumentList '--settings' -PassThru
 try {
@@ -98,6 +104,10 @@ try {
     Enter-Dpi '300'
     Select-Preset 'PngB'
     Assert-Equal (Get-Dpi) 200 'The resolution of PngB after the change of PngA'
+    (Find-Element $window 'Edit' 'PDF DPI :').SetFocus()
+    [Windows.Forms.SendKeys]::SendWait('^z')
+    Start-Sleep -Milliseconds 300
+    Assert-Equal (Get-Dpi) 200 'The resolution of PngB after an undo'
 
     # The arrow keys always go in the right direction, even from a value between the ticks.
     foreach ($test in @{ Key = '{RIGHT}'; From = 210; To = 250 }, @{ Key = '{LEFT}'; From = 290; To = 250 }, @{ Key = '{LEFT}'; From = 210; To = 200 }) {
@@ -130,7 +140,7 @@ finally {
     if (-not $process.HasExited) { $process | Stop-Process -Force }
 }
 
-# The default preset is kept by the next upgrade because it has been modified, and only this one.
+# The default presets are kept by the next upgrade when they have been modified, and only the modified ones.
 foreach ($step in 'save', 'upgrade') {
     if ($step -eq 'upgrade') { Complete-Installation }
     [xml]$settings = Get-Content $settingsPath -Raw
@@ -139,22 +149,21 @@ foreach ($step in 'save', 'upgrade') {
         Assert-Equal ($values -join ', ') $expected.Dpi "The resolution of $($expected.Preset) after the $step"
     }
     $modified = $settings.SelectNodes("//ConversionPreset[not(@IsDefaultSettings='true')]") | ForEach-Object { $_.GetAttribute('Name') } | Sort-Object
-    Assert-Equal ($modified -join ', ') 'AvifA, PngA, PngB, To Png' "The list of the modified presets after the $step"
+    Assert-Equal ($modified -join ', ') 'AvifA, PngA, PngB, To Flac, To Png' "The list of the modified presets after the $step"
 }
 # The default presets of the older versions are replaced, except the modified one.
 $expected = @(([xml](Get-Content "$(Split-Path $exe)\Settings.default.xml" -Raw)).SelectNodes('//ConversionPreset') | ForEach-Object { $_.GetAttribute('Name') }).Count
-[xml]$settings = Get-Content 'Application/FileConverter/Settings.previous.xml' -Raw
-$settings.DocumentElement.SetAttribute('SerializationVersion', '4')
-$names = @{}
-foreach ($preset in @($settings.SelectNodes('//ConversionPreset'))) {
-    if ($names[$preset.GetAttribute('Name')]) { $preset.ParentNode.RemoveChild($preset) | Out-Null } else { $names[$preset.GetAttribute('Name')] = $true }
+foreach ($old in @{ Version = '1.2.3'; Commit = '3d6315c' }, @{ Version = '2.0'; Commit = 'db321b6' }, @{ Version = '2.1'; Commit = '892c8cb' }) {
+    gh api "repos/$env:GITHUB_REPOSITORY/contents/Application/FileConverter/Settings.default.xml?ref=$($old.Commit)" -H 'Accept: application/vnd.github.raw' > $settingsPath
+    if ($LASTEXITCODE -ne 0) { throw "Can not download the settings of the version $($old.Version)." }
+    [xml]$settings = Get-Content $settingsPath -Raw
+    $settings.SelectSingleNode("//ConversionPreset[@Name='To Jpg']/Settings[@Key='ImageQuality']").SetAttribute('Value', '7')
+    $settings.Save($settingsPath)
+    Complete-Installation
+    [xml]$settings = Get-Content $settingsPath -Raw
+    $modified = $settings.SelectNodes("//ConversionPreset[not(@IsDefaultSettings='true')]") | ForEach-Object { $_.GetAttribute('Name') }
+    Assert-Equal ($modified -join ', ') 'To Jpg' "The list of the modified presets after the upgrade of the version $($old.Version)"
+    Assert-Equal $settings.SelectNodes('//ConversionPreset').Count $expected "The number of presets after the upgrade of the version $($old.Version)"
 }
-$settings.SelectSingleNode("//ConversionPreset[@Name='To Jpg']/Settings[@Key='ImageQuality']").SetAttribute('Value', '77')
-$settings.Save($settingsPath)
-Complete-Installation
-[xml]$settings = Get-Content $settingsPath -Raw
-$modified = $settings.SelectNodes("//ConversionPreset[not(@IsDefaultSettings='true')]") | ForEach-Object { $_.GetAttribute('Name') }
-Assert-Equal ($modified -join ', ') 'To Jpg' 'The list of the modified presets after the upgrade of an old version'
-Assert-Equal $settings.SelectNodes('//ConversionPreset').Count $expected 'The number of presets after the upgrade of an old version'
 
 Write-Host 'The resolution of the documents can be changed in the settings.'

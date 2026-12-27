@@ -44,7 +44,10 @@ namespace FileConverter
         /// </summary>
         public void DetectModifiedPresets(Settings defaultSettings)
         {
-            // The default presets of an older version are not modified ones: they have to be replaced by the new ones.
+            // The default presets of the versions before 2.2 are not modified ones: they have to be replaced by the new ones. Ignore them in the
+            // settings of the other versions, where the same content comes from the user. Avif is only supported since the version 2.2.
+            bool comesFromOldVersion = !this.ModifiedPresetsDetected &&
+                                       !this.conversionPresets.Any(preset => preset.OutputType == OutputType.Avif || preset.InputTypes.Contains("avif"));
             XmlHelpers.LoadFromResource<Settings>("Settings", "Settings.previous.xml", out Settings previousSettings);
 
             this.Clean();
@@ -53,7 +56,7 @@ namespace FileConverter
             foreach (ConversionPreset preset in this.conversionPresets)
             {
                 if (preset.IsDefaultSettings && !defaultSettings.conversionPresets.Any(preset.HasSameContent) &&
-                    !previousSettings.conversionPresets.Any(preset.HasSameContent))
+                    !(comesFromOldVersion && previousSettings.conversionPresets.Any(preset.HasSameContent)))
                 {
                     preset.IsDefaultSettings = false;
                 }

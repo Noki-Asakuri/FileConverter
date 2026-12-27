@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The default presets of the previous versions (1.0 to 2.1) that are not in Settings.default.xml anymore. They are used to recognize the
-     presets that the user has not modified. When a default preset is modified or removed, add its previous content here. -->
+     presets that the user has not modified in the settings of these versions (see Settings.DetectModifiedPresets).
+     The default presets are the same from the version 2.2 to 2.4.1. If one is modified or removed later, DetectModifiedPresets also has to
+     recognize its content in the settings of these versions: upgrade-test.ps1 fails otherwise. -->
 <Settings SerializationVersion="5">
     <ConversionPreset Name="To Png" OutputType="Png" IsDefaultSettings="true">
         <InputTypes>xcf</InputTypes>

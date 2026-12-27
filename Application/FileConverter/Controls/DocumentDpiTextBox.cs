@@ -89,6 +89,10 @@ namespace FileConverter.Controls
             {
                 PropertyChangedEventManager.AddHandler(this.preset, this.OnPresetPropertyChanged, nameof(ConversionPreset.Settings));
                 this.Refresh();
+
+                // Clear the undo history: it contains the values of the previous preset.
+                this.IsUndoEnabled = false;
+                this.IsUndoEnabled = true;
             }
         }
 

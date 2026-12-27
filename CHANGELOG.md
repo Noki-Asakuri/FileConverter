@@ -4,7 +4,7 @@
 
 - New: Choose the resolution (DPI) of the images created from pdf and Office documents, in the settings of the presets.
 - Fixes: Avif was missing from the output formats of the settings, and its presets had no option.
-- Fixes: The changes made to the default presets were lost at each upgrade.
+- Fixes: The default presets modified by the user were reset at each upgrade.
 
 ## Version 2.4.1
 

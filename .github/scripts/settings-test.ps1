@@ -151,6 +151,18 @@ foreach ($step in 'save', 'upgrade') {
     $modified = $settings.SelectNodes("//ConversionPreset[not(@IsDefaultSettings='true')]") | ForEach-Object { $_.GetAttribute('Name') } | Sort-Object
     Assert-Equal ($modified -join ', ') 'AvifA, PngA, PngB, To Flac, To Png' "The list of the modified presets after the $step"
 }
+function Save-Settings {
+    $process = Start-Process $exe -ArgumentList '--settings' -PassThru
+    try {
+        for ($i = 0; $i -lt 100 -and $process.MainWindowHandle -eq 0; $i++) { Start-Sleep -Milliseconds 200; $process.Refresh() }
+        $window = $automation::FromHandle($process.MainWindowHandle)
+        (Find-Element $window 'Button' 'Save').GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+        if (-not $process.WaitForExit(15000)) { throw 'The settings window is still open after the save.' }
+    }
+    finally { if (-not $process.HasExited) { $process | Stop-Process -Force } }
+    if ((Get-Content $settingsPath -Raw) -notmatch 'ModifiedPresetsDetected="true"') { throw 'The settings have not been saved.' }
+}
+
 # The default presets of the older versions are replaced, except the modified one.
 $expected = @(([xml](Get-Content "$(Split-Path $exe)\Settings.default.xml" -Raw)).SelectNodes('//ConversionPreset') | ForEach-Object { $_.GetAttribute('Name') }).Count
 foreach ($old in @{ Version = '1.2.3'; Commit = '3d6315c' }, @{ Version = '2.0'; Commit = 'db321b6' }, @{ Version = '2.1'; Commit = '892c8cb' }) {
@@ -159,6 +171,8 @@ foreach ($old in @{ Version = '1.2.3'; Commit = '3d6315c' }, @{ Version = '2.0';
     [xml]$settings = Get-Content $settingsPath -Raw
     $settings.SelectSingleNode("//ConversionPreset[@Name='To Jpg']/Settings[@Key='ImageQuality']").SetAttribute('Value', '7')
     $settings.Save($settingsPath)
+    # Another Windows account: the application has been upgraded but not its settings. Saving them twice should not change the result.
+    if ($old.Version -eq '2.1') { Save-Settings; Save-Settings }
     Complete-Installation
     [xml]$settings = Get-Content $settingsPath -Raw
     $modified = $settings.SelectNodes("//ConversionPreset[not(@IsDefaultSettings='true')]") | ForEach-Object { $_.GetAttribute('Name') }

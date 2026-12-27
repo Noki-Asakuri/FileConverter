@@ -65,6 +65,33 @@ namespace FileConverter
             this.ModifiedPresetsDetected = true;
         }
 
+        /// <summary>
+        /// Same for the presets modified since the last save. The default presets of the saved file can be older than the current ones, when the
+        /// application has been upgraded from another Windows account.
+        /// </summary>
+        public void DetectModifiedPresetsSinceLastSave(Settings savedSettings, Settings defaultSettings)
+        {
+            if (!savedSettings.ModifiedPresetsDetected)
+            {
+                savedSettings.DetectModifiedPresets(defaultSettings);
+            }
+
+            this.Clean();
+            defaultSettings.Clean();
+            savedSettings.Clean();
+            foreach (ConversionPreset preset in this.conversionPresets)
+            {
+                if (preset.IsDefaultSettings &&
+                    !defaultSettings.conversionPresets.Any(preset.HasSameContent) &&
+                    !savedSettings.conversionPresets.Any(saved => saved.IsDefaultSettings && preset.HasSameContent(saved)))
+                {
+                    preset.IsDefaultSettings = false;
+                }
+            }
+
+            this.ModifiedPresetsDetected = true;
+        }
+
         public Settings Merge(Settings settings)
         {
             if (settings == null || settings.conversionPresets == null)

@@ -116,7 +116,18 @@ namespace FileConverter.Services
             try
             {
                 XmlHelpers.LoadFromFile<Settings>("Settings", FileConverterExtension.PathHelpers.DefaultSettingsFilePath, out Settings defaultSettings);
-                this.Settings.DetectModifiedPresets(defaultSettings);
+
+                Settings savedSettings = defaultSettings;
+                if (File.Exists(FileConverterExtension.PathHelpers.UserSettingsFilePath))
+                {
+                    XmlHelpers.LoadFromFile<Settings>("Settings", FileConverterExtension.PathHelpers.UserSettingsFilePath, out savedSettings);
+                    if (savedSettings.SerializationVersion != Settings.Version)
+                    {
+                        this.MigrateSettingsToCurrentVersion(savedSettings);
+                    }
+                }
+
+                this.Settings.DetectModifiedPresetsSinceLastSave(savedSettings, defaultSettings);
             }
             catch (Exception exception)
             {

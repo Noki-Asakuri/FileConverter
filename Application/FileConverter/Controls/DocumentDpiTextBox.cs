@@ -61,13 +61,12 @@ namespace FileConverter.Controls
             else
             {
                 // Forget the values that were only the beginning of this text.
-                int index = this.validValues.Count - 1;
-                while (index > 0 && text.StartsWith(this.validValues[index], StringComparison.Ordinal))
+                while (this.validValues.Count > 1 && text.StartsWith(this.validValues[this.validValues.Count - 1], StringComparison.Ordinal))
                 {
-                    index--;
+                    this.validValues.RemoveAt(this.validValues.Count - 1);
                 }
 
-                this.Apply(this.validValues[index]);
+                this.Apply(this.validValues[this.validValues.Count - 1]);
             }
 
             this.ShowError(!DocumentDpiTextBox.IsValid(text));

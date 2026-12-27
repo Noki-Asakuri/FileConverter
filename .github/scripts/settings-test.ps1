@@ -15,7 +15,9 @@ $settingsPath = "$env:LOCALAPPDATA\FileConverter\Settings.user.xml"
 # Same as the end of an installation: the default presets are added to the ones of the user.
 function Complete-Installation {
     $process = Start-Process $exe -ArgumentList '--post-install-init' -PassThru
+    $process.Handle | Out-Null # Otherwise the exit code is not available.
     if (-not $process.WaitForExit(30000)) { $process | Stop-Process -Force; throw 'The end of the installation is stuck.' }
+    if ($process.ExitCode -ne 0) { throw "The end of the installation failed: $($process.ExitCode)." }
 }
 
 function Find-Element($parent, $type, $name) {
@@ -114,9 +116,10 @@ try {
     }
     Set-Dpi '350'
     Save-Screenshot 'png'
-    # The last valid value is kept, not the beginning of the invalid one.
+    # The last valid value is kept, even when the invalid one begins with it.
+    Enter-Dpi '120'
     Enter-Dpi '1200'
-    Assert-Equal (Get-SliderDpi) 350 'The resolution after typing 350 then 1200'
+    Assert-Equal (Get-SliderDpi) 120 'The resolution after typing 120 then 1200'
     Select-Preset 'AvifA'
     Set-Dpi '250'
     Save-Screenshot 'avif'
@@ -143,7 +146,7 @@ finally {
 foreach ($step in 'save', 'upgrade') {
     if ($step -eq 'upgrade') { Complete-Installation }
     [xml]$settings = Get-Content $settingsPath -Raw
-    foreach ($expected in @{ Preset = 'PngA'; Dpi = 300 }, @{ Preset = 'PngB'; Dpi = 350 }, @{ Preset = 'AvifA'; Dpi = 250 }, @{ Preset = 'To Png'; Dpi = 400 }, @{ Preset = 'To Png (paged)'; Dpi = 200 }) {
+    foreach ($expected in @{ Preset = 'PngA'; Dpi = 300 }, @{ Preset = 'PngB'; Dpi = 120 }, @{ Preset = 'AvifA'; Dpi = 250 }, @{ Preset = 'To Png'; Dpi = 400 }, @{ Preset = 'To Png (paged)'; Dpi = 200 }) {
         $values = $settings.SelectNodes("//ConversionPreset[@Name='$($expected.Preset)']/Settings[@Key='DocumentDpi']") | ForEach-Object { $_.GetAttribute('Value') }
         Assert-Equal ($values -join ', ') $expected.Dpi "The resolution of $($expected.Preset) after the $step"
     }

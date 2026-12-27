@@ -66,7 +66,9 @@ namespace FileConverter.Controls
                     this.validValues.RemoveAt(this.validValues.Count - 1);
                 }
 
-                this.Apply(this.validValues[this.validValues.Count - 1]);
+                // The other one is kept: it is not the beginning of what is typed next.
+                this.validValues.RemoveRange(0, this.validValues.Count - 1);
+                this.Apply(this.validValues[0]);
             }
 
             this.ShowError(!DocumentDpiTextBox.IsValid(text));

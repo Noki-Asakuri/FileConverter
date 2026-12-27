@@ -39,6 +39,24 @@ namespace FileConverter
             }
         }
         
+        /// <summary>
+        /// The default presets modified by the user become normal presets, otherwise they would be replaced by the next upgrade.
+        /// </summary>
+        public void DetectModifiedPresets(Settings defaultSettings)
+        {
+            this.Clean();
+            defaultSettings.Clean();
+            foreach (ConversionPreset preset in this.conversionPresets)
+            {
+                if (preset.IsDefaultSettings && !defaultSettings.conversionPresets.Any(preset.HasSameContent))
+                {
+                    preset.IsDefaultSettings = false;
+                }
+            }
+
+            this.ModifiedPresetsDetected = true;
+        }
+
         public Settings Merge(Settings settings)
         {
             if (settings == null || settings.conversionPresets == null)
@@ -66,6 +84,14 @@ namespace FileConverter
             get;
             set;
         } = Version;
+
+        // False when the settings come from a version that didn't clear IsDefaultSettings on the presets modified by the user.
+        [XmlAttribute]
+        public bool ModifiedPresetsDetected
+        {
+            get;
+            set;
+        }
 
         [XmlIgnore]
         public CultureInfo ApplicationLanguage

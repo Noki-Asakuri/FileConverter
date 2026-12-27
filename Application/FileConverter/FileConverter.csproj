@@ -187,6 +187,7 @@
     <Compile Include="ValueConverters\OutputTypeToVisibility.cs" />
     <Compile Include="ValueConverters\Generic\StringToEnum.cs" />
     <Compile Include="ValueConverters\Generic\ValueConverterGroup.cs" />
+    <Compile Include="Views\WholeNumberValidationRule.cs" />
     <Compile Include="ViewModels\DiagnosticsViewModel.cs" />
     <Compile Include="ViewModels\PresetNode.cs" />
     <Compile Include="ViewModels\SettingsViewModel.cs" />

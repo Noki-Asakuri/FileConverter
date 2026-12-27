@@ -15,7 +15,8 @@ namespace FileConverter.ConversionJobs
     public class ConversionJob_ImageMagick : ConversionJob
     {
         private const float BaseDpiForPdfConversion = 200f;
-        private const float MinimumPdfDpi = 10f;
+        private const float MinimumPdfDpi = 72f;
+        private const float MaximumPdfDpi = 600f;
         private const int PdfPageCountTimeout = 60000;
         private const float HighPdfDpi = 300f;
         private const int MaximumPdfBatchSize = 4;
@@ -219,10 +220,7 @@ namespace FileConverter.ConversionJobs
         private void ConvertPdf()
         {
             float dpi = this.ConversionPreset.GetSettingsValue<float>(ConversionPreset.ConversionSettingKeys.DocumentDpi);
-            if (!(dpi >= MinimumPdfDpi))
-            {
-                dpi = BaseDpiForPdfConversion;
-            }
+            dpi = Math.Max(MinimumPdfDpi, Math.Min(MaximumPdfDpi, dpi));
 
             float scaleFactor = this.ConversionPreset.GetSettingsValue<float>(ConversionPreset.ConversionSettingKeys.ImageScale);
             if (Math.Abs(scaleFactor - 1f) >= 0.005f)

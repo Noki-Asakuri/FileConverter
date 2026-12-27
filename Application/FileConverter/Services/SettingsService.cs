@@ -86,6 +86,12 @@ namespace FileConverter.Services
                         userSettings.SerializationVersion = Settings.Version;
                     }
 
+                    // The presets modified with this version have been detected when they were saved.
+                    if (!userSettings.ModifiedPresetsDetected)
+                    {
+                        userSettings.DetectModifiedPresets(defaultSettings);
+                    }
+
                     // Remove default settings.
                     if (userSettings.ConversionPresets != null)
                     {
@@ -101,11 +107,23 @@ namespace FileConverter.Services
             }
 
             Settings settings = userSettings != null ? userSettings.Merge(defaultSettings) : defaultSettings;
+            settings.ModifiedPresetsDetected = true;
             return this.Save(settings);
         }
 
         public void SaveSettings()
         {
+            try
+            {
+                XmlHelpers.LoadFromFile<Settings>("Settings", FileConverterExtension.PathHelpers.DefaultSettingsFilePath, out Settings defaultSettings);
+                this.Settings.DetectModifiedPresets(defaultSettings);
+            }
+            catch (Exception exception)
+            {
+                // Not displayed: the settings can be saved anyway.
+                Debug.Log($"Can't detect the modified presets. {exception.Message}");
+            }
+
             this.Save(this.Settings);
         }
 

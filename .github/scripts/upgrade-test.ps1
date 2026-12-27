@@ -66,6 +66,11 @@ $product | Format-List DisplayName, DisplayVersion
 Measure-Conversions $product.DisplayVersion "$installFolder\FileConverter.exe"
 Show-Translation $product.DisplayVersion $installFolder
 
+# Modify a default preset, like the settings window of this version.
+[xml]$xml = Get-Content $settings -Raw
+$xml.SelectSingleNode("//ConversionPreset[@Name='To Png']/Settings[@Key='ImageScale']").SetAttribute('Value', '0.5')
+$xml.Save($settings)
+
 $new = Wait-Installer
 $extracted = Expand-Installer $new
 $products = @(Install $new)
@@ -73,6 +78,11 @@ $products | Format-List DisplayName, DisplayVersion
 if ($products.Count -ne 1) { throw "$($products.Count) versions are installed after the upgrade." }
 
 if ((Get-Content $settings -Raw) -notmatch '<MaximumNumberOfSimultaneousConversions>0<') { throw 'The settings have not been migrated.' }
+[xml]$xml = Get-Content $settings -Raw
+$png = @($xml.SelectNodes("//ConversionPreset[@Name='To Png']"))
+if ($png.Count -ne 1 -or $png[0].SelectSingleNode("Settings[@Key='ImageScale']/@Value").Value -ne '0.5') { throw 'The modified preset has been lost by the upgrade.' }
+$kept = @($xml.SelectNodes("//ConversionPreset[not(@IsDefaultSettings='true')]") | ForEach-Object { $_.GetAttribute('Name') })
+if (($kept -join ', ') -ne 'ToPng, Quarter, ToMp4, To Png') { throw "Unexpected presets kept by the upgrade: $($kept -join ', ')." }
 
 Test-InstalledFiles $extracted
 Measure-Conversions $products[0].DisplayVersion "$installFolder\FileConverter.exe"

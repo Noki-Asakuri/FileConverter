@@ -290,6 +290,17 @@ namespace FileConverter
             }
         }
 
+        public bool HasSameContent(ConversionPreset other)
+        {
+            // The order of the input types and of the settings doesn't matter.
+            return this.FullName == other.FullName &&
+                   this.OutputType == other.OutputType &&
+                   this.InputPostConversionAction == other.InputPostConversionAction &&
+                   this.OutputFileNameTemplate == other.OutputFileNameTemplate &&
+                   new HashSet<string>(this.InputTypes).SetEquals(other.InputTypes) &&
+                   new HashSet<KeyValuePair<string, string>>(this.Settings).SetEquals(other.Settings);
+        }
+
         public void OnDeserializationComplete()
         {
             for (int index = 0; index < this.InputTypes.Count; index++)

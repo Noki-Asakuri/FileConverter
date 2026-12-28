@@ -59,7 +59,7 @@ namespace FileConverter.ConversionJobs
             this.initialInputPath = inputFilePath;
             this.InputFilePath = inputFilePath;
             this.ConversionPreset = conversionPreset;
-            this.UserState = Properties.Resources.ConversionStatePrepareConversion;
+            this.UserState = Properties.Resources.ConversionStateInQueue;
         }
 
         public event PropertyChangedEventHandler PropertyChanged;
@@ -82,7 +82,8 @@ namespace FileConverter.ConversionJobs
             {
                 if (this.OutputFilePaths == null || this.OutputFilePaths.Length == 0)
                 {
-                    return string.Empty;
+                    // Not known yet: identify the job by its input file.
+                    return this.InputFilePath;
                 }
 
                 if (this.CurrentOutputFilePathIndex < 0)
@@ -285,6 +286,12 @@ namespace FileConverter.ConversionJobs
         /// </summary>
         public virtual ConversionJobCategory Category => ConversionJobCategory.Default;
 
+        /// <summary>
+        /// Gets a value indicating whether the preparation opens the document, to count its pages. The queue then prepares the job only when it
+        /// starts, rather than opening every document before the first conversion.
+        /// </summary>
+        public virtual bool IsPreparationSlow => false;
+
         public virtual bool CanStartConversion(ConversionFlags conversionFlags)
         {
             return (conversionFlags & ConversionFlags.CdDriveExtraction) == 0;
@@ -292,6 +299,7 @@ namespace FileConverter.ConversionJobs
 
         public void PrepareConversion(params string[] outputFilePaths)
         {
+            this.UserState = Properties.Resources.ConversionStatePrepareConversion;
             this.PrepareConversionInternal(outputFilePaths);
 
             if (this.State == ConversionState.Failed)

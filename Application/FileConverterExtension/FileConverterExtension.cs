@@ -23,6 +23,11 @@ namespace FileConverterExtension
     {
         private const int MaximumProcessArgumentsLength = 8000; // https://learn.microsoft.com/en-us/troubleshoot/windows-client/shell-experience/command-line-string-limitation
 
+        // The explorer creates an instance of this class for each menu: share the presets between them.
+        private static readonly object PresetCacheLock = new object();
+        private static PresetReference[] cachedPresetReferences;
+        private static string cachedPresetVersion;
+
         private PresetReference[] presetReferences = null;
         private List<MenuEntry> menuEntries = new List<MenuEntry>();
 
@@ -245,12 +250,39 @@ namespace FileConverterExtension
                 return;
             }
 
-            if (File.Exists(PathHelpers.UserSettingsFilePath))
+            lock (PresetCacheLock)
+            {
+                string version = GetPresetVersion();
+                if (cachedPresetReferences == null || cachedPresetVersion != version)
+                {
+                    cachedPresetReferences = LoadPresetReferences();
+                    cachedPresetVersion = version;
+                }
+
+                this.presetReferences = cachedPresetReferences ?? new PresetReference[0];
+            }
+        }
+
+        /// <summary>
+        /// Changes when the settings are saved, or when the application is installed in another folder.
+        /// </summary>
+        private static string GetPresetVersion()
+        {
+            FileInfo file = new FileInfo(PathHelpers.UserSettingsFilePath);
+            return file.Exists ? $"{file.LastWriteTimeUtc.Ticks} {file.Length}" : PathHelpers.DefaultSettingsFilePath;
+        }
+
+        private static PresetReference[] LoadPresetReferences()
+        {
+            foreach (string path in new[] { PathHelpers.UserSettingsFilePath, PathHelpers.DefaultSettingsFilePath })
             {
                 try
                 {
-                    XmlHelpers.LoadFromFile("Settings", PathHelpers.UserSettingsFilePath, out this.presetReferences);
-                    return;
+                    if (File.Exists(path))
+                    {
+                        XmlHelpers.LoadFromFile("Settings", path, out PresetReference[] presets);
+                        return presets;
+                    }
                 }
                 catch
                 {
@@ -258,14 +290,7 @@ namespace FileConverterExtension
                 }
             }
 
-            try
-            {
-                XmlHelpers.LoadFromFile("Settings", PathHelpers.DefaultSettingsFilePath, out this.presetReferences);
-            }
-            catch
-            {
-                // Can't handle this error in the explorer extension.
-            }
+            return null;
         }
 
         private void OpenSettings()

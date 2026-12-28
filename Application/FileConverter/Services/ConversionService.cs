@@ -124,9 +124,9 @@ namespace FileConverter.Services
             System.Collections.Specialized.StringCollection files = new System.Collections.Specialized.StringCollection();
             foreach (ConversionJob conversionJob in this.conversionJobs)
             {
-                if (conversionJob.State == ConversionState.Done && !files.Contains(conversionJob.OutputFilePath))
+                if (conversionJob.State == ConversionState.Done && !files.Contains(conversionJob.FirstOutputFilePath))
                 {
-                    files.Add(conversionJob.OutputFilePath);
+                    files.Add(conversionJob.FirstOutputFilePath);
                 }
             }
 

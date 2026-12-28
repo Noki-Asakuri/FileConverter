@@ -184,6 +184,9 @@ namespace FileConverter.ConversionJobs
                     Debug.Log($"Can't close PowerPoint document: {exception}.");
                 }
 
+                // The application only ends when nothing references its document either.
+                this.document = null;
+
                 try
                 {
                     // Don't close PowerPoint if it is used by another job or by the user (it is only visible when the user opened it).
@@ -208,7 +211,6 @@ namespace FileConverter.ConversionJobs
                     Debug.Log($"Can't release PowerPoint application: {exception}.");
                 }
 
-                this.document = null;
                 this.application = null;
             }
         }

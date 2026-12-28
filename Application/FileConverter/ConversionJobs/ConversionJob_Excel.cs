@@ -211,6 +211,9 @@ namespace FileConverter.ConversionJobs
                 Debug.Log($"Can't close excel document: {exception}.");
             }
 
+            // The application only ends when nothing references its document either.
+            this.document = null;
+
             try
             {
                 this.application.Quit();
@@ -221,7 +224,6 @@ namespace FileConverter.ConversionJobs
                 Debug.Log($"Can't quit excel application: {exception}.");
             }
 
-            this.document = null;
             this.application = null;
         }
 

@@ -184,6 +184,9 @@ namespace FileConverter.ConversionJobs
                 Debug.Log($"Can't close word document: {exception}.");
             }
 
+            // The application only ends when nothing references its document either.
+            this.document = null;
+
             try
             {
                 this.application.Quit(OfficeInterop.WordDoNotSaveChanges);
@@ -194,7 +197,6 @@ namespace FileConverter.ConversionJobs
                 Debug.Log($"Can't quit word application: {exception}.");
             }
 
-            this.document = null;
             this.application = null;
         }
 

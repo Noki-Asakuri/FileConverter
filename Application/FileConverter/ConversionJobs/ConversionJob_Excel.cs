@@ -8,12 +8,10 @@ namespace FileConverter.ConversionJobs
 
     using FileConverter.Diagnostics;
 
-    using Excel = NetOffice.ExcelApi;
-
     public class ConversionJob_Excel : ConversionJob_Office
     {
-        private Excel.Workbook document;
-        private Excel.Application application;
+        private dynamic document;
+        private dynamic application;
 
         private string intermediateFilePath = string.Empty;
         private ConversionJob pdf2ImageConversionJob = null;
@@ -190,7 +188,7 @@ namespace FileConverter.ConversionJobs
             // Initialize excel application.
             Diagnostics.Debug.Log("Instantiate excel application via interop.");
             // Keep the application first, to be able to quit it if one of the settings is refused.
-            this.application = new Excel.Application();
+            this.application = OfficeInterop.CreateApplication("Excel");
             this.application.Visible = false;
             this.application.DisplayAlerts = false;
         }
@@ -216,7 +214,7 @@ namespace FileConverter.ConversionJobs
             try
             {
                 this.application.Quit();
-                this.application.Dispose();
+                OfficeInterop.Release(this.application);
             }
             catch (Exception exception)
             {
@@ -239,7 +237,7 @@ namespace FileConverter.ConversionJobs
             this.document.Activate();
 
             Debug.Log("Convert excel document to pdf.");
-            this.document.ExportAsFixedFormat(Excel.Enums.XlFixedFormatType.xlTypePDF, this.intermediateFilePath);
+            this.document.ExportAsFixedFormat(OfficeInterop.ExcelTypePdf, this.intermediateFilePath);
 
             Debug.Log($"Close excel document '{this.InputFilePath}'.");
             this.document.Close(false);
@@ -286,7 +284,7 @@ namespace FileConverter.ConversionJobs
             {
                 Debug.Log($"Load excel document '{this.InputFilePath}'.");
 
-                this.document = this.application.Workbooks.Open(this.InputFilePath, System.Reflection.Missing.Value, true);
+                this.document = this.application.Workbooks.Open(this.InputFilePath, Type.Missing, true);
             }
 
             return this.document != null;

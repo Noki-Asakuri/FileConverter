@@ -1,0 +1,483 @@
+// <copyright file="ConversionJob.cs" company="AAllard">License: http://www.gnu.org/licenses/gpl.html GPL version 3.</copyright>
+
+namespace FileConverter.ConversionJobs
+{
+    using System;
+    using System.IO;
+    using System.Linq;
+    using System.Threading;
+    using System.Windows.Input;
+
+    using CommunityToolkit.Mvvm.ComponentModel;
+    using CommunityToolkit.Mvvm.Input;
+
+    using FileConverter.Diagnostics;
+
+    /// <summary>
+    /// The conversion of one file: finds the output paths, runs the converter, then takes care of the files.
+    /// </summary>
+    public sealed class ConversionJob : ObservableObject, IConversionProgress
+    {
+        private readonly IConverter converter;
+        private readonly string initialInputPath;
+        private readonly RelayCommand cancelCommand;
+        private readonly CancellationTokenSource cancellation = new CancellationTokenSource();
+        private readonly SynchronizationContext synchronizationContext = SynchronizationContext.Current;
+        private readonly object stateLock = new object();
+
+        private string[] outputFilePaths = Array.Empty<string>();
+        private int outputIndex;
+        private bool canDeleteOutputFiles;
+        private bool keepInputFile;
+        private bool isFinishing;
+
+        private ConversionState state = ConversionState.Unknown;
+        private string userState = string.Empty;
+        private string errorMessage = string.Empty;
+        private DateTime startTime;
+        private float progress;
+        private int step = 1;
+        private int stepCount = 1;
+        private string stepProgress = string.Empty;
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="ConversionJob"/> class, displayed by the designer.
+        /// </summary>
+        public ConversionJob()
+        {
+            this.cancelCommand = new RelayCommand(this.Cancel);
+            this.InputFilePath = @"C:\Path\To\AVery\Long\Location\WithAVeryNiceFile.png";
+            this.outputFilePaths = new[] { @"C:\Path\To\AVery\Long\Location\WithAVeryNiceFile.jpg" };
+            this.userState = "Design Mode";
+            this.startTime = DateTime.Now - TimeSpan.FromMinutes(1.2);
+            this.state = ConversionState.InProgress;
+            this.progress = 0.6f;
+            this.stepCount = 2;
+            this.stepProgress = "0:42 / 1:10";
+        }
+
+        public ConversionJob(ConversionPreset conversionPreset, string inputFilePath, IConverter converter)
+        {
+            ArgumentNullException.ThrowIfNull(conversionPreset);
+            ArgumentNullException.ThrowIfNull(converter);
+            ArgumentException.ThrowIfNullOrEmpty(inputFilePath);
+
+            this.ConversionPreset = conversionPreset;
+            this.converter = converter;
+            this.initialInputPath = inputFilePath;
+            this.InputFilePath = inputFilePath;
+            this.cancelCommand = new RelayCommand(this.Cancel, this.CanCancel);
+            this.userState = Properties.Resources.ConversionStateInQueue;
+        }
+
+        public ConversionPreset ConversionPreset { get; }
+
+        public string InputFilePath { get; private set; }
+
+        /// <summary>
+        /// Gets the output file being created. Until it is known, the input file identifies the job.
+        /// </summary>
+        public string OutputFilePath => this.outputFilePaths.Length == 0 ? this.InputFilePath : this.outputFilePaths[Math.Clamp(this.outputIndex, 0, this.outputFilePaths.Length - 1)];
+
+        public ConversionState State
+        {
+            get => this.state;
+
+            private set
+            {
+                this.SetProperty(ref this.state, value);
+                if (this.synchronizationContext == null)
+                {
+                    this.cancelCommand.NotifyCanExecuteChanged();
+                }
+                else
+                {
+                    this.synchronizationContext.Post(_ => this.cancelCommand.NotifyCanExecuteChanged(), null);
+                }
+            }
+        }
+
+        public string UserState
+        {
+            get => this.userState;
+            private set => this.SetProperty(ref this.userState, value);
+        }
+
+        public float Progress
+        {
+            get => this.progress;
+            private set => this.SetProperty(ref this.progress, value);
+        }
+
+        /// <summary>
+        /// Gets the details of the progress: the current step when there are several ones, and what has been converted (number of pages, duration).
+        /// </summary>
+        public string ProgressDetails
+        {
+            get
+            {
+                if (this.stepCount <= 1)
+                {
+                    return this.stepProgress;
+                }
+
+                string stepDescription = string.Format(Properties.Resources.ProgressSteps, this.step, this.stepCount);
+                return string.IsNullOrEmpty(this.stepProgress) ? stepDescription : $"{stepDescription} · {this.stepProgress}";
+            }
+        }
+
+        public DateTime StartTime
+        {
+            get => this.startTime;
+            private set => this.SetProperty(ref this.startTime, value);
+        }
+
+        public string ErrorMessage
+        {
+            get => this.errorMessage;
+            private set => this.SetProperty(ref this.errorMessage, value);
+        }
+
+        public ICommand CancelCommand => this.cancelCommand;
+
+        public ConversionJobCategory Category => this.converter.Category;
+
+        public bool IsPreparationSlow => this.converter.IsPreparationSlow;
+
+        /// <summary>
+        /// Gets a value indicating whether the job reads a CD. The drive is too slow to do anything else at the same time.
+        /// </summary>
+        public bool UsesCdDrive { get; private set; }
+
+        public void Cancel()
+        {
+            if (!this.CanCancel())
+            {
+                return;
+            }
+
+            lock (this.stateLock)
+            {
+                if (this.isFinishing)
+                {
+                    return;
+                }
+
+                // Displayed now, even if the converter needs some time to stop.
+                this.Fail(Properties.Resources.ErrorCanceled);
+            }
+
+            this.cancellation.Cancel();
+        }
+
+        public void Prepare()
+        {
+            this.UserState = Properties.Resources.ConversionStatePrepareConversion;
+            try
+            {
+                string category = Formats.GetCategory(Formats.GetExtension(this.initialInputPath));
+                if (!Formats.IsCompatible(this.ConversionPreset.OutputType, category))
+                {
+                    throw new ConversionException(Properties.Resources.ErrorInputTypeIncompatibleWithOutputType);
+                }
+
+                this.UsesCdDrive = PathHelpers.IsOnCDDrive(this.initialInputPath);
+                string[] paths = new string[this.converter.CountOutputFiles(this.initialInputPath)];
+                for (int index = 0; index < paths.Length; index++)
+                {
+                    paths[index] = this.PrepareOutputPath(index, paths.Length);
+                }
+
+                this.outputFilePaths = paths;
+                this.OnPropertyChanged(nameof(this.OutputFilePath));
+                this.State = ConversionState.Ready;
+                this.UserState = Properties.Resources.ConversionStateInQueue;
+                Debug.Log($"Job initialized: Preset: '{this.ConversionPreset.FullName}' Input: {this.InputFilePath} Output: {this.OutputFilePath}");
+            }
+            catch (Exception exception)
+            {
+                Debug.Log(exception.ToString());
+                this.Fail(exception is ConversionException ? exception.Message : Properties.Resources.ErrorDuringJobInitialization);
+                this.converter.Dispose();
+                this.OnFailed();
+            }
+        }
+
+        public void Convert()
+        {
+            if (this.State != ConversionState.Ready)
+            {
+                throw new InvalidOperationException("Invalid conversion state.");
+            }
+
+            Debug.Log($"Convert file {this.InputFilePath} to {this.OutputFilePath}.");
+            this.StartTime = DateTime.Now;
+            this.UserState = Properties.Resources.ConversionStateConversion;
+            this.State = ConversionState.InProgress;
+
+            try
+            {
+                string existingPath = this.outputFilePaths.FirstOrDefault(File.Exists);
+                if (existingPath != null)
+                {
+                    // Created since the preparation, by another application: neither overwrite it nor delete it.
+                    throw new ConversionException($"The file '{existingPath}' already exists.");
+                }
+
+                this.canDeleteOutputFiles = true;
+                this.converter.Convert(new ConversionContext(this.InputFilePath, this.outputFilePaths, this, this.cancellation.Token));
+                this.cancellation.Token.ThrowIfCancellationRequested();
+
+                if (!this.outputFilePaths.Any(File.Exists))
+                {
+                    throw new ConversionException(Properties.Resources.ErrorCantFindOutputFiles);
+                }
+            }
+            catch (Exception exception)
+            {
+                if (!(exception is ConversionException || exception is OperationCanceledException))
+                {
+                    Debug.Log(exception.ToString());
+                }
+
+                this.Fail(exception.Message);
+            }
+            finally
+            {
+                // Closes the documents, before moving or deleting the files.
+                this.converter.Dispose();
+                this.UsesCdDrive = false;
+
+                // Too late to cancel: the input file can be deleted now.
+                lock (this.stateLock)
+                {
+                    this.isFinishing = true;
+                }
+            }
+
+            if (this.State == ConversionState.Failed)
+            {
+                this.OnFailed();
+            }
+            else
+            {
+                this.OnSucceeded();
+            }
+        }
+
+        void IConversionProgress.SetStatus(string status)
+        {
+            lock (this.stateLock)
+            {
+                // Don't hide the failure when the job is canceled.
+                if (this.State == ConversionState.InProgress)
+                {
+                    this.UserState = status;
+                }
+            }
+        }
+
+        void IConversionProgress.SetStepCount(int count)
+        {
+            this.stepCount = count;
+            this.OnPropertyChanged(nameof(this.ProgressDetails));
+        }
+
+        void IConversionProgress.StartStep(int step)
+        {
+            this.step = step;
+            this.stepProgress = string.Empty;
+            this.Progress = 0f;
+            this.OnPropertyChanged(nameof(this.ProgressDetails));
+        }
+
+        void IConversionProgress.Report(float value, string details)
+        {
+            this.Progress = value;
+            if (this.stepProgress != details)
+            {
+                this.stepProgress = details;
+                this.OnPropertyChanged(nameof(this.ProgressDetails));
+            }
+        }
+
+        void IConversionProgress.SetOutputIndex(int index)
+        {
+            this.outputIndex = index;
+            this.OnPropertyChanged(nameof(this.OutputFilePath));
+        }
+
+        void IConversionProgress.KeepInputFile(string reason)
+        {
+            Debug.Log($"The input file will be kept: {reason}");
+            this.keepInputFile = true;
+        }
+
+        void IConversionProgress.ReleaseCdDrive() => this.UsesCdDrive = false;
+
+        private bool CanCancel() => this.State == ConversionState.InProgress && !this.isFinishing && this.converter.CanCancel;
+
+        private string PrepareOutputPath(int index, int count)
+        {
+            string path = this.ConversionPreset.GenerateOutputFilePath(this.initialInputPath, index + 1, count);
+            if (!PathHelpers.IsPathValid(path))
+            {
+                Debug.Log($"Invalid output path generated: {path} from input: {this.InputFilePath}.");
+                throw new ConversionException(Properties.Resources.ErrorInvalidOutputPath);
+            }
+
+            // If the input file will be moved or deleted, change its name in order to keep the output name intact.
+            if (path == this.InputFilePath && this.ConversionPreset.InputPostConversionAction != InputPostConversionAction.None)
+            {
+                string extension = Path.GetExtension(this.InputFilePath);
+                string temporaryPath = PathHelpers.ReserveUniquePath(Path.ChangeExtension(this.InputFilePath, null) + "_TEMP" + extension);
+                try
+                {
+                    File.Move(this.initialInputPath, temporaryPath);
+                }
+                catch (Exception exception)
+                {
+                    // The input file is probably locked by another application.
+                    throw new ConversionException(exception.Message);
+                }
+
+                this.InputFilePath = temporaryPath;
+            }
+
+            if (!PathHelpers.CreateFolders(path))
+            {
+                throw new ConversionException(Properties.Resources.ErrorFailToCreateOutputPathFolders);
+            }
+
+            return PathHelpers.ReserveUniquePath(path);
+        }
+
+        private void Fail(string message)
+        {
+            lock (this.stateLock)
+            {
+                if (this.State == ConversionState.Failed)
+                {
+                    // Keep the first reason.
+                    return;
+                }
+
+                Debug.Log($"Fail: {message}");
+                this.State = ConversionState.Failed;
+                this.UserState = Properties.Resources.ConversionStateFailed;
+                this.ErrorMessage = message;
+            }
+        }
+
+        private void OnFailed()
+        {
+            Debug.Log("Conversion Failed.");
+
+            // Only delete the files created by this job.
+            foreach (string path in this.canDeleteOutputFiles ? this.outputFilePaths : Array.Empty<string>())
+            {
+                try
+                {
+                    File.Delete(path);
+                }
+                catch (Exception exception)
+                {
+                    Debug.Log($"Can't delete file '{path}' after conversion job failure: {exception}.");
+                }
+            }
+
+            this.RestoreInputFileName();
+        }
+
+        private void OnSucceeded()
+        {
+            Debug.Log("Conversion Succeed!");
+            this.CopyInputTimestamps();
+            this.ApplyInputPostConversionAction();
+
+            this.Progress = 1f;
+            this.State = ConversionState.Done;
+            this.UserState = Properties.Resources.ConversionStateDone;
+            Debug.Log("Conversion Done!");
+        }
+
+        private void ApplyInputPostConversionAction()
+        {
+            InputPostConversionAction action = this.converter.CanRemoveInput ? this.ConversionPreset.InputPostConversionAction : InputPostConversionAction.None;
+            if (action != InputPostConversionAction.None && (this.keepInputFile || !this.outputFilePaths.All(File.Exists)))
+            {
+                Debug.Log("The input file is kept, because it is damaged or some output files are missing.");
+                action = InputPostConversionAction.None;
+            }
+
+            try
+            {
+                switch (action)
+                {
+                    case InputPostConversionAction.MoveInArchiveFolder:
+                        string archiveFolder = Path.Combine(Path.GetDirectoryName(this.initialInputPath), this.ConversionPreset.ConversionArchiveFolderName);
+                        Directory.CreateDirectory(archiveFolder);
+                        string archivePath = PathHelpers.GenerateUniquePath(Path.Combine(archiveFolder, Path.GetFileName(this.initialInputPath)));
+                        File.Move(this.InputFilePath, archivePath);
+                        Debug.Log($"Input file moved in archive folder: '{archivePath}'");
+                        return;
+
+                    case InputPostConversionAction.Delete:
+                        File.Delete(this.InputFilePath);
+                        Debug.Log($"Input file deleted: '{this.initialInputPath}'");
+                        return;
+                }
+            }
+            catch (Exception exception)
+            {
+                // The conversion is done, but the input file is probably locked or read-only.
+                Debug.Log($"Can't move or delete the input file '{this.InputFilePath}': {exception}.");
+            }
+
+            this.RestoreInputFileName();
+        }
+
+        /// <summary>
+        /// Give back its original name to the input file, if it has been renamed to let the output file use this name.
+        /// </summary>
+        private void RestoreInputFileName()
+        {
+            if (this.InputFilePath == this.initialInputPath)
+            {
+                return;
+            }
+
+            try
+            {
+                if (File.Exists(this.InputFilePath) && !File.Exists(this.initialInputPath))
+                {
+                    File.Move(this.InputFilePath, this.initialInputPath);
+                    this.InputFilePath = this.initialInputPath;
+                }
+            }
+            catch (Exception exception)
+            {
+                Debug.Log($"Can't rename '{this.InputFilePath}' to '{this.initialInputPath}': {exception}.");
+            }
+        }
+
+        private void CopyInputTimestamps()
+        {
+            try
+            {
+                FileInfo input = new FileInfo(this.InputFilePath);
+                foreach (string path in this.outputFilePaths.Where(File.Exists))
+                {
+                    File.SetCreationTimeUtc(path, input.CreationTimeUtc);
+                    File.SetLastAccessTimeUtc(path, input.LastAccessTimeUtc);
+                    File.SetLastWriteTimeUtc(path, input.LastWriteTimeUtc);
+                }
+            }
+            catch (Exception exception)
+            {
+                // The input file may be unavailable (disconnected network drive for example).
+                Debug.Log($"Can't copy the timestamps of '{this.InputFilePath}': {exception}.");
+            }
+        }
+    }
+}

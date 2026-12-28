@@ -1,0 +1,123 @@
+// <copyright file="FfmpegProcess.cs" company="AAllard">License: http://www.gnu.org/licenses/gpl.html GPL version 3.</copyright>
+
+namespace FileConverter.Engines
+{
+    using System;
+    using System.ComponentModel;
+    using System.Diagnostics;
+    using System.Globalization;
+    using System.Text;
+    using System.Text.RegularExpressions;
+    using System.Threading;
+
+    using Debug = FileConverter.Diagnostics.Debug;
+
+    /// <summary>
+    /// Executes ffmpeg.
+    /// </summary>
+    internal sealed class FfmpegProcess
+    {
+        private static readonly Regex DurationRegex = new Regex(@"Duration:\s*(\d+):(\d\d):(\d\d)\.(\d\d)");
+        private static readonly Regex ErrorRegex = new Regex(@"\[(?:error|fatal|panic)\] ");
+
+        private readonly string path;
+
+        public FfmpegProcess(string path)
+        {
+            this.path = path;
+        }
+
+        /// <summary>
+        /// Read the duration of a file, written by ffmpeg when it opens it.
+        /// </summary>
+        public static bool TryParseDuration(string line, out TimeSpan duration)
+        {
+            Match match = DurationRegex.Match(line);
+            duration = !match.Success ? TimeSpan.Zero :
+                new TimeSpan(0, int.Parse(match.Groups[1].Value), int.Parse(match.Groups[2].Value), int.Parse(match.Groups[3].Value), int.Parse(match.Groups[4].Value) * 10);
+            return match.Success;
+        }
+
+        /// <summary>
+        /// Get the message of an error. Only with <see cref="FfmpegCommands.BaseArguments"/>, that adds the level of each line.
+        /// </summary>
+        public static bool TryParseError(string line, out string message)
+        {
+            Match match = ErrorRegex.Match(line);
+            message = match.Success ? line.Remove(match.Index, match.Length) : null;
+            return match.Success;
+        }
+
+        /// <summary>
+        /// Execute ffmpeg until its end, or until the cancellation that stops it.
+        /// </summary>
+        /// <param name="arguments">The command line.</param>
+        /// <param name="cancellationToken">The cancellation.</param>
+        /// <param name="onOutput">Receives each line of the log.</param>
+        /// <param name="onProgress">Receives the duration already converted, from another thread.</param>
+        /// <returns>The exit code: 0 when the conversion succeeded.</returns>
+        public int Run(string arguments, CancellationToken cancellationToken, Action<string> onOutput, Action<TimeSpan> onProgress = null)
+        {
+            Debug.Log($"Execute command: {this.path} {arguments}.");
+            ProcessStartInfo startInfo = new ProcessStartInfo(this.path, arguments)
+            {
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                StandardErrorEncoding = Encoding.UTF8,
+            };
+
+            using (Process process = Process.Start(startInfo))
+            using (cancellationToken.Register(() => Kill(process)))
+            {
+                process.OutputDataReceived += (sender, eventArgs) =>
+                {
+                    if (onProgress != null && TryParseProgress(eventArgs.Data, out TimeSpan duration))
+                    {
+                        onProgress(duration);
+                    }
+                };
+                process.BeginOutputReadLine();
+
+                string line;
+                while ((line = process.StandardError.ReadLine()) != null)
+                {
+                    Debug.Log($"ffmpeg output: {line}");
+                    onOutput(line);
+                }
+
+                process.WaitForExit();
+                cancellationToken.ThrowIfCancellationRequested();
+                return process.ExitCode;
+            }
+        }
+
+        internal static bool TryParseProgress(string line, out TimeSpan duration)
+        {
+            const string Key = "out_time_us=";
+            duration = TimeSpan.Zero;
+            if (line == null || !line.StartsWith(Key, StringComparison.Ordinal) ||
+                !long.TryParse(line.AsSpan(Key.Length), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long microseconds) || microseconds < 0)
+            {
+                // The value is not available before the first frame.
+                return false;
+            }
+
+            duration = TimeSpan.FromMicroseconds(microseconds);
+            return true;
+        }
+
+        private static void Kill(Process process)
+        {
+            try
+            {
+                process.Kill();
+            }
+            catch (Exception exception) when (exception is InvalidOperationException || exception is Win32Exception)
+            {
+                // It has just ended.
+                Debug.Log($"Can't stop ffmpeg: {exception.Message}");
+            }
+        }
+    }
+}

@@ -68,6 +68,9 @@ namespace FileConverter.ConversionJobs
             this.InputFilePath = inputFilePath;
             this.cancelCommand = new RelayCommand(this.Cancel, this.CanCancel);
             this.userState = Properties.Resources.ConversionStateInQueue;
+
+            // Known before the preparation, that can already read the drive while the queue looks for other jobs to start.
+            this.UsesCdDrive = PathHelpers.IsOnCDDrive(inputFilePath);
         }
 
         public ConversionPreset ConversionPreset { get; }
@@ -78,6 +81,11 @@ namespace FileConverter.ConversionJobs
         /// Gets the output file being created. Until it is known, the input file identifies the job.
         /// </summary>
         public string OutputFilePath => this.outputFilePaths.Length == 0 ? this.InputFilePath : this.outputFilePaths[Math.Clamp(this.outputIndex, 0, this.outputFilePaths.Length - 1)];
+
+        /// <summary>
+        /// Gets the first output file, whatever the one being created.
+        /// </summary>
+        public string FirstOutputFilePath => this.outputFilePaths.Length == 0 ? this.InputFilePath : this.outputFilePaths[0];
 
         public ConversionState State
         {
@@ -181,7 +189,6 @@ namespace FileConverter.ConversionJobs
                     throw new ConversionException(Properties.Resources.ErrorInputTypeIncompatibleWithOutputType);
                 }
 
-                this.UsesCdDrive = PathHelpers.IsOnCDDrive(this.initialInputPath);
                 string[] paths = new string[this.converter.CountOutputFiles(this.initialInputPath)];
                 for (int index = 0; index < paths.Length; index++)
                 {

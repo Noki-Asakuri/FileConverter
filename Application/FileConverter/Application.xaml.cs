@@ -510,7 +510,7 @@ namespace FileConverter
             ISettingsService settingsService = Ioc.Default.GetRequiredService<ISettingsService>();
             if (settingsService.Settings.CopyFilesInClipboardAfterConversion)
             {
-                Application.CopyInClipboard(conversionService.ConversionJobs.Where(job => job.State == ConversionState.Done).Select(job => job.OutputFilePath));
+                Application.CopyInClipboard(conversionService.ConversionJobs.Where(job => job.State == ConversionState.Done).Select(job => job.FirstOutputFilePath));
             }
 
             if (!settingsService.Settings.ExitApplicationWhenConversionsFinished)

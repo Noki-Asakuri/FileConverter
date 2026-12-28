@@ -80,6 +80,25 @@ namespace FileConverter.Tests
         }
 
         [Fact]
+        public void RemembersTheFirstOutputAfterTheConversionOfSeveralPages()
+        {
+            ConversionJob job = this.Run(CreatePreset(OutputType.Png), "a.jpg", new TestConverter
+            {
+                OnCount = () => 3,
+                OnConvert = context =>
+                {
+                    TestConverter.CreateOutputs(context);
+                    context.Progress.SetOutputIndex(3);
+                }
+            });
+
+            Assert.Equal(ConversionState.Done, job.State);
+            Assert.NotEqual(job.OutputFilePath, job.FirstOutputFilePath);
+            Assert.Equal(this.folder["a.png"], job.FirstOutputFilePath);
+            Assert.True(File.Exists(job.FirstOutputFilePath));
+        }
+
+        [Fact]
         public void NeverOverwritesAnExistingFile()
         {
             this.folder.Create("a.png", "other");

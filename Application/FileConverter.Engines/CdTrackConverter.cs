@@ -81,7 +81,7 @@ namespace FileConverter.Engines
                 }
 
                 byte[] toc = cd.LockAndReadToc();
-                if (toc == null || !AudioCd.TryFindTrack(toc, track, out int firstSector, out int sectorCount))
+                if (toc == null || !AudioCd.TryFindTrack(toc, track, cd.ReadLastSessionTrack(), out int firstSector, out int sectorCount))
                 {
                     throw new ConversionException(Properties.Resources.ErrorCDDriveNotReady);
                 }

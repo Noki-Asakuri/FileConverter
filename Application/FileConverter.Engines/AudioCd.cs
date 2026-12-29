@@ -27,7 +27,7 @@ namespace FileConverter.Engines
         // About 30 KB, because the drives limit the size of a read.
         private const int SectorsPerRead = 13;
 
-        // The end of the audio session and the beginning of the data one, on the discs that have both.
+        // The end of the first session and the beginning of the second one, on the discs that also contain data.
         private const int SessionGapSectorCount = 11400;
 
         // The position of a sector is given as if it contained data, even for the audio ones.
@@ -40,6 +40,7 @@ namespace FileConverter.Engines
         private const uint IoctlCheckVerify = 0x2D4800;
         private const uint IoctlMediaRemoval = 0x2D4804;
         private const uint IoctlReadToc = 0x24000;
+        private const uint IoctlGetLastSession = 0x24038;
         private const uint IoctlRawRead = 0x2403E;
         private const int TrackModeCdda = 2;
 
@@ -69,8 +70,9 @@ namespace FileConverter.Engines
         /// <summary>
         /// Gives the first sector and the number of sectors of a track.
         /// </summary>
+        /// <param name="lastSessionTrack">The first track of the last session.</param>
         /// <returns>False when the disc doesn't have this track.</returns>
-        internal static bool TryFindTrack(ReadOnlySpan<byte> toc, int track, out int firstSector, out int sectorCount)
+        internal static bool TryFindTrack(ReadOnlySpan<byte> toc, int track, int lastSessionTrack, out int firstSector, out int sectorCount)
         {
             int firstTrack = toc[2];
             int lastTrack = toc[3];
@@ -84,7 +86,7 @@ namespace FileConverter.Engines
             // The entry after the last track is the end of the disc.
             firstSector = GetSector(toc, track - firstTrack);
             sectorCount = GetSector(toc, track - firstTrack + 1) - firstSector;
-            if (track < lastTrack && !IsData(toc, track - firstTrack) && IsData(toc, track - firstTrack + 1))
+            if (track + 1 == lastSessionTrack)
             {
                 sectorCount -= SessionGapSectorCount;
             }
@@ -124,6 +126,15 @@ namespace FileConverter.Engines
             byte[] toc = new byte[TocSize];
             this.isLocked = this.Control(IoctlCheckVerify, null, null) && this.Control(IoctlMediaRemoval, new byte[] { 1 }, null);
             return this.isLocked && this.Control(IoctlReadToc, null, toc) ? toc : null;
+        }
+
+        /// <summary>
+        /// Reads the number of the first track of the last session. It is the first track of the disc when there is only one session.
+        /// </summary>
+        public int ReadLastSessionTrack()
+        {
+            byte[] session = new byte[4 + TocEntrySize]; // CDROM_TOC_SESSION_DATA
+            return this.Control(IoctlGetLastSession, null, session) ? session[4 + 2] : 0;
         }
 
         /// <summary>
@@ -167,8 +178,6 @@ namespace FileConverter.Engines
 
             this.handle.Dispose();
         }
-
-        private static bool IsData(ReadOnlySpan<byte> toc, int index) => (toc[4 + (index * TocEntrySize) + 1] & 4) != 0;
 
         private static int GetSector(ReadOnlySpan<byte> toc, int index)
         {

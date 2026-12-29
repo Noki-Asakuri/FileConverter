@@ -3,6 +3,7 @@
 namespace FileConverter.Engines
 {
     using System;
+    using System.Runtime.InteropServices;
 
     using FileConverter.ConversionJobs;
 
@@ -23,7 +24,18 @@ namespace FileConverter.Engines
         protected override int CountPages(string inputPath)
         {
             // Excel can't tell reliably how many pages will be printed (hidden or empty sheets, charts...).
-            return this.pageCounter.Count(this.ExportToTemporaryPdf(inputPath));
+            string pdfPath;
+            try
+            {
+                pdfPath = this.ExportToTemporaryPdf(inputPath);
+            }
+            catch (COMException exception)
+            {
+                // Display the explanation of Excel.
+                throw new ConversionException(exception.Message);
+            }
+
+            return this.pageCounter.Count(pdfPath);
         }
 
         protected override void ExportToPdf(string inputPath, string pdfPath)

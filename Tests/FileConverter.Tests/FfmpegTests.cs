@@ -82,6 +82,7 @@ namespace FileConverter.Tests
 
             Assert.True(FfmpegProcess.TryParseError("[aac @ 000001] [error] Invalid data", out string error));
             Assert.Equal("[aac @ 000001] Invalid data", error);
+            Assert.True(FfmpegProcess.TryParseError("[in#0/wav @ 000001] [warning] corrupt input packet in stream 0", out _));
             Assert.False(FfmpegProcess.TryParseError("[aac @ 000001] [warning] An error?", out _));
 
             Assert.True(FfmpegProcess.TryParseProgress("out_time_us=1500000", out TimeSpan progress));

@@ -81,6 +81,7 @@ namespace FileConverter.Engines
 
             CDDrive drive = new CDDrive();
             bool isRemoved = false;
+            int readSize;
             drive.CDRemoved += (sender, eventArgs) => isRemoved = true;
             if (!drive.Open(drivePath[0]))
             {
@@ -97,7 +98,7 @@ namespace FileConverter.Engines
                 using (Stream stream = new FileStream(wavPath, FileMode.Create, FileAccess.Write))
                 using (WaveWriter writer = new WaveWriter(stream, new WaveFormat(44100, 16, 2), drive.TrackSize(track)))
                 {
-                    drive.ReadTrack(
+                    readSize = drive.ReadTrack(
                         track,
                         (sender, eventArgs) => writer.Write(eventArgs.Data, 0, (int)eventArgs.DataSize),
                         (sender, eventArgs) =>
@@ -118,6 +119,12 @@ namespace FileConverter.Engines
             if (isRemoved)
             {
                 throw new ConversionException("The CD has been ejected.");
+            }
+
+            if (readSize < 0)
+            {
+                // The CD is probably scratched. The beginning of the track is not enough.
+                throw new ConversionException(Properties.Resources.ErrorCDAExtractionFailed);
             }
         }
     }

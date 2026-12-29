@@ -1,6 +1,7 @@
 namespace FileConverter.Tests
 {
     using System;
+    using System.Collections.Generic;
     using System.Diagnostics;
     using System.Globalization;
     using System.IO;
@@ -92,6 +93,42 @@ namespace FileConverter.Tests
             Assert.Equal(2, Directory.GetFiles(this.folder.Path).Length);
         }
 
+        [Theory]
+        [InlineData(null)]
+        [InlineData("-loglevel -level+error")]
+        public void KeepsTheOriginalOfATruncatedSound(string customCommand)
+        {
+            // A header that announces one second of silence, but only half of it.
+            using (BinaryWriter writer = new BinaryWriter(File.Create(this.folder["sound.wav"])))
+            {
+                writer.Write("RIFF"u8);
+                writer.Write(36 + 88200);
+                writer.Write("WAVEfmt "u8);
+                writer.Write(16);
+                writer.Write((short)1);
+                writer.Write((short)1);
+                writer.Write(44100);
+                writer.Write(88200);
+                writer.Write((short)2);
+                writer.Write((short)16);
+                writer.Write("data"u8);
+                writer.Write(88200);
+                writer.Write(new byte[44101]);
+            }
+
+            ConversionPreset preset = new ConversionPreset("Test", OutputType.Mp3, "wav") { InputPostConversionAction = InputPostConversionAction.Delete };
+            if (customCommand != null)
+            {
+                preset.SetSettingsValue("EnableFFMPEGCustomCommand", "True");
+                preset.SetSettingsValue("FFMPEGCustomCommand", customCommand);
+            }
+
+            ConversionJob job = this.Convert(preset, this.folder["sound.wav"]);
+
+            Assert.True(job.State == ConversionState.Done, job.ErrorMessage);
+            Assert.True(File.Exists(this.folder["sound.wav"]));
+        }
+
         [Fact]
         public void StopsAStuckGhostscript()
         {
@@ -126,7 +163,7 @@ namespace FileConverter.Tests
             string english = Properties.Resources.ResourceManager.GetString("ConversionStateFailed", CultureInfo.InvariantCulture);
             string french = Properties.Resources.ResourceManager.GetString("ConversionStateFailed", new CultureInfo("fr-FR"));
             Assert.NotEqual(english, french);
-            Assert.Contains(Languages.GetSupportedCultures(), culture => culture.Name == "fr-FR");
+            Assert.Subset(Languages.GetSupportedCultures().Select(culture => culture.Name).ToHashSet(), new HashSet<string> { "en", "fr-FR", "zh-CN", "zh-TW" });
         }
 
         /// <summary>

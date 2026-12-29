@@ -5,6 +5,7 @@ namespace FileConverter.Engines
     using System;
     using System.Collections.Generic;
     using System.IO;
+    using System.Text.RegularExpressions;
 
     using FileConverter.ConversionJobs;
     using FileConverter.Diagnostics;
@@ -70,12 +71,14 @@ namespace FileConverter.Engines
             TimeSpan duration = TimeSpan.Zero;
             string firstError = null;
             string lastLine = null;
+            bool hasStopped = false;
             int exitCode = ffmpeg.Run(
                 pass.Arguments,
                 context.CancellationToken,
                 line =>
                 {
                     lastLine = string.IsNullOrWhiteSpace(line) ? lastLine : line;
+                    hasStopped |= line.Contains("[fatal] ");
                     if (firstError == null && FfmpegProcess.TryParseError(line, out string error))
                     {
                         firstError = error;
@@ -88,10 +91,16 @@ namespace FileConverter.Engines
                 },
                 converted => this.Report(context, converted, duration));
 
-            if (exitCode != 0)
+            // The exit code is 0 after some of the fatal errors.
+            if (exitCode != 0 || hasStopped)
             {
                 Debug.Log($"ffmpeg exited with code {exitCode}.");
                 throw new ConversionException(firstError ?? lastLine ?? Properties.Resources.ErrorFailedToLaunchFFMPEG);
+            }
+
+            if (firstError == null && this.HasCustomLogLevel())
+            {
+                context.Progress.KeepInputFile("The log level of the custom command can hide the errors.");
             }
 
             if (firstError != null)
@@ -99,6 +108,12 @@ namespace FileConverter.Engines
                 // ffmpeg converts what it can read of a damaged file. The user could need the original.
                 context.Progress.KeepInputFile(firstError);
             }
+        }
+
+        private bool HasCustomLogLevel()
+        {
+            return this.preset.GetSettingsValue<bool>(ConversionPreset.ConversionSettingKeys.EnableFFMPEGCustomCommand) &&
+                Regex.IsMatch(this.preset.GetSettingsValue<string>(ConversionPreset.ConversionSettingKeys.FFMPEGCustomCommand) ?? string.Empty, @"(^|\s)-(v|loglevel)\s");
         }
 
         private void Report(ConversionContext context, TimeSpan converted, TimeSpan total)

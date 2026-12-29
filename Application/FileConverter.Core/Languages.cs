@@ -15,11 +15,13 @@ namespace FileConverter
         public static IEnumerable<CultureInfo> GetSupportedCultures()
         {
             string resources = typeof(Languages).Assembly.GetName().Name + ".resources.dll";
-            foreach (CultureInfo culture in CultureInfo.GetCultures(CultureTypes.AllCultures))
+
+            // Look for the folders: CultureInfo.GetCultures doesn't contain some valid names, like zh-CN.
+            foreach (string folder in Directory.GetDirectories(AppContext.BaseDirectory))
             {
-                if (!string.IsNullOrEmpty(culture.Name) && File.Exists(Path.Combine(AppContext.BaseDirectory, culture.Name, resources)))
+                if (File.Exists(Path.Combine(folder, resources)))
                 {
-                    yield return culture;
+                    yield return CultureInfo.GetCultureInfo(Path.GetFileName(folder));
                 }
             }
         }

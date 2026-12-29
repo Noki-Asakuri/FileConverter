@@ -10,6 +10,8 @@ namespace FileConverter.Engines
     using System.Text.RegularExpressions;
     using System.Threading;
 
+    using FileConverter.ConversionJobs;
+
     using Debug = FileConverter.Diagnostics.Debug;
 
     /// <summary>
@@ -18,7 +20,9 @@ namespace FileConverter.Engines
     internal sealed class FfmpegProcess
     {
         private static readonly Regex DurationRegex = new Regex(@"Duration:\s*(\d+):(\d\d):(\d\d)\.(\d\d)");
-        private static readonly Regex ErrorRegex = new Regex(@"\[(?:error|fatal|panic)\] ");
+        
+        // The damaged packets are only warnings for some formats.
+        private static readonly Regex ErrorRegex = new Regex(@"\[(?:error|fatal|panic)\] |\[warning\] (?=.*corrupt)");
 
         private readonly string path;
 
@@ -67,7 +71,7 @@ namespace FileConverter.Engines
                 StandardErrorEncoding = Encoding.UTF8,
             };
 
-            using (Process process = Process.Start(startInfo))
+            using (Process process = Start(startInfo))
             using (cancellationToken.Register(() => Kill(process)))
             {
                 process.OutputDataReceived += (sender, eventArgs) =>
@@ -105,6 +109,19 @@ namespace FileConverter.Engines
 
             duration = TimeSpan.FromMicroseconds(microseconds);
             return true;
+        }
+
+        private static Process Start(ProcessStartInfo startInfo)
+        {
+            try
+            {
+                return Process.Start(startInfo);
+            }
+            catch (Win32Exception exception)
+            {
+                Debug.Log(exception.ToString());
+                throw new ConversionException(Properties.Resources.ErrorFailedToLaunchFFMPEG);
+            }
         }
 
         private static void Kill(Process process)

@@ -77,7 +77,8 @@ namespace FileConverter.Services
                 }
                 catch (Exception)
                 {
-                    File.Delete(UserData.SettingsPath);
+                    // Replaced by the default ones, but the user could want to repair them.
+                    File.Move(UserData.SettingsPath, UserData.SettingsPath + ".bak", true);
                 }
 
                 if (userSettings != null)

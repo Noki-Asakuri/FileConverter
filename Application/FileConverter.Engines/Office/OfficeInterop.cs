@@ -54,7 +54,8 @@ namespace FileConverter.Engines
         /// </summary>
         internal static void Release(object application)
         {
-            Marshal.FinalReleaseComObject(application);
+            // Not FinalReleaseComObject: the conversions of PowerPoint documents share the same object.
+            Marshal.ReleaseComObject(application);
             GC.Collect();
             GC.WaitForPendingFinalizers();
         }

@@ -3,6 +3,7 @@
 namespace FileConverter.ConversionJobs
 {
     using System;
+    using System.Collections.Generic;
     using System.IO;
     using System.Linq;
     using System.Threading;
@@ -24,10 +25,11 @@ namespace FileConverter.ConversionJobs
         private readonly CancellationTokenSource cancellation = new CancellationTokenSource();
         private readonly SynchronizationContext synchronizationContext = SynchronizationContext.Current;
         private readonly object stateLock = new object();
+        private readonly List<string> createdOutputPaths = new List<string>();
 
         private string[] outputFilePaths = Array.Empty<string>();
         private int outputIndex;
-        private bool canDeleteOutputFiles;
+        private string[] temporaryOutputPaths = Array.Empty<string>();
         private bool keepInputFile;
         private bool isFinishing;
 
@@ -227,18 +229,15 @@ namespace FileConverter.ConversionJobs
                 string existingPath = this.outputFilePaths.FirstOrDefault(File.Exists);
                 if (existingPath != null)
                 {
-                    // Created since the preparation, by another application: neither overwrite it nor delete it.
+                    // Created since the preparation, by another application.
                     throw new ConversionException($"The file '{existingPath}' already exists.");
                 }
 
-                this.canDeleteOutputFiles = true;
-                this.converter.Convert(new ConversionContext(this.InputFilePath, this.outputFilePaths, this, this.cancellation.Token));
+                // Another application can create a file with the final name during the conversion: neither overwrite it nor delete it.
+                this.temporaryOutputPaths = Array.ConvertAll(this.outputFilePaths, path => AddTemporarySuffix(path));
+                this.converter.Convert(new ConversionContext(this.InputFilePath, this.temporaryOutputPaths, this, this.cancellation.Token));
                 this.cancellation.Token.ThrowIfCancellationRequested();
-
-                if (!this.outputFilePaths.Any(File.Exists))
-                {
-                    throw new ConversionException(Properties.Resources.ErrorCantFindOutputFiles);
-                }
+                this.MoveOutputFiles();
             }
             catch (Exception exception)
             {
@@ -324,6 +323,29 @@ namespace FileConverter.ConversionJobs
 
         private bool CanCancel() => this.State == ConversionState.InProgress && !this.isFinishing && this.converter.CanCancel;
 
+        private static string AddTemporarySuffix(string path) => PathHelpers.ReserveUniquePath(Path.ChangeExtension(path, null) + "_TEMP" + Path.GetExtension(path));
+
+        /// <summary>
+        /// Give their final names to the output files.
+        /// </summary>
+        private void MoveOutputFiles()
+        {
+            for (int index = 0; index < this.outputFilePaths.Length; index++)
+            {
+                if (File.Exists(this.temporaryOutputPaths[index]))
+                {
+                    // Fails when the file already exists.
+                    File.Move(this.temporaryOutputPaths[index], this.outputFilePaths[index]);
+                    this.createdOutputPaths.Add(this.outputFilePaths[index]);
+                }
+            }
+
+            if (this.createdOutputPaths.Count == 0)
+            {
+                throw new ConversionException(Properties.Resources.ErrorCantFindOutputFiles);
+            }
+        }
+
         private string PrepareOutputPath(int index, int count)
         {
             string path = this.ConversionPreset.GenerateOutputFilePath(this.initialInputPath, index + 1, count);
@@ -336,8 +358,7 @@ namespace FileConverter.ConversionJobs
             // If the input file will be moved or deleted, change its name in order to keep the output name intact.
             if (path == this.InputFilePath && this.ConversionPreset.InputPostConversionAction != InputPostConversionAction.None)
             {
-                string extension = Path.GetExtension(this.InputFilePath);
-                string temporaryPath = PathHelpers.ReserveUniquePath(Path.ChangeExtension(this.InputFilePath, null) + "_TEMP" + extension);
+                string temporaryPath = AddTemporarySuffix(this.InputFilePath);
                 try
                 {
                     File.Move(this.initialInputPath, temporaryPath);
@@ -381,7 +402,7 @@ namespace FileConverter.ConversionJobs
             Debug.Log("Conversion Failed.");
 
             // Only delete the files created by this job.
-            foreach (string path in this.canDeleteOutputFiles ? this.outputFilePaths : Array.Empty<string>())
+            foreach (string path in this.temporaryOutputPaths.Concat(this.createdOutputPaths))
             {
                 try
                 {
@@ -406,12 +427,17 @@ namespace FileConverter.ConversionJobs
             this.State = ConversionState.Done;
             this.UserState = Properties.Resources.ConversionStateDone;
             Debug.Log("Conversion Done!");
+
+            if (this.createdOutputPaths.Count < this.outputFilePaths.Length)
+            {
+                Debug.LogError(Properties.Resources.ErrorCantFindOutputFiles);
+            }
         }
 
         private void ApplyInputPostConversionAction()
         {
             InputPostConversionAction action = this.converter.CanRemoveInput ? this.ConversionPreset.InputPostConversionAction : InputPostConversionAction.None;
-            if (action != InputPostConversionAction.None && (this.keepInputFile || !this.outputFilePaths.All(File.Exists)))
+            if (action != InputPostConversionAction.None && (this.keepInputFile || this.createdOutputPaths.Count < this.outputFilePaths.Length))
             {
                 Debug.Log("The input file is kept, because it is damaged or some output files are missing.");
                 action = InputPostConversionAction.None;
@@ -473,7 +499,7 @@ namespace FileConverter.ConversionJobs
             try
             {
                 FileInfo input = new FileInfo(this.InputFilePath);
-                foreach (string path in this.outputFilePaths.Where(File.Exists))
+                foreach (string path in this.createdOutputPaths)
                 {
                     File.SetCreationTimeUtc(path, input.CreationTimeUtc);
                     File.SetLastAccessTimeUtc(path, input.LastAccessTimeUtc);

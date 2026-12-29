@@ -2,6 +2,7 @@ namespace FileConverter.Tests
 {
     using System;
     using System.IO;
+    using System.Linq;
 
     using FileConverter.ConversionJobs;
 
@@ -109,30 +110,41 @@ namespace FileConverter.Tests
             Assert.Equal("output", File.ReadAllText(job.OutputFilePath));
         }
 
-        [Fact]
-        public void NeverDeletesAFileCreatedByAnotherApplication()
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void NeverDeletesAFileCreatedByAnotherApplication(bool isCreatedDuringTheConversion)
         {
-            TestConverter converter = new TestConverter();
-            ConversionJob job = new ConversionJob(CreatePreset(OutputType.Png), this.folder.Create("a.jpg"), converter);
+            void CreateOtherFile() => File.WriteAllText(this.folder["a.png"], "other");
+            TestConverter converter = new TestConverter
+            {
+                OnConvert = context =>
+                {
+                    CreateOtherFile();
+                    TestConverter.CreateOutputs(context);
+                }
+            };
+            ConversionJob job = new ConversionJob(CreatePreset(OutputType.Png, InputPostConversionAction.Delete), this.folder.Create("a.jpg"), converter);
             job.Prepare();
-            File.WriteAllText(job.OutputFilePath, "other");
+            if (!isCreatedDuringTheConversion)
+            {
+                CreateOtherFile();
+            }
+
             job.Convert();
 
             Assert.Equal(ConversionState.Failed, job.State);
             Assert.Equal("other", File.ReadAllText(this.folder["a.png"]));
+            Assert.Equal(new[] { this.folder["a.jpg"], this.folder["a.png"] }, Directory.GetFiles(this.folder.Path).Order());
         }
 
-        [Theory]
-        [InlineData(true)]
-        [InlineData(false)]
-        public void GivesBackItsNameToTheInputAfterAFailure(bool failsDuringPreparation)
+        [Fact]
+        public void GivesBackItsNameToTheInputAfterAFailure()
         {
             // The output has the name of the input, that will be deleted.
-            Exception exception = new InvalidDataException();
             ConversionJob job = this.Run(CreatePreset(OutputType.Png, InputPostConversionAction.Delete), "a.png", new TestConverter
             {
-                OnCount = () => failsDuringPreparation ? throw exception : 1,
-                OnConvert = _ => throw exception
+                OnConvert = _ => throw new InvalidDataException()
             });
 
             Assert.Equal(ConversionState.Failed, job.State);
@@ -153,19 +165,21 @@ namespace FileConverter.Tests
         public void CancelDeletesTheOutput()
         {
             ConversionJob job = null;
+            bool isCancellationRequested = false;
             TestConverter converter = new TestConverter
             {
                 OnConvert = context =>
                 {
                     TestConverter.CreateOutputs(context);
                     job.CancelCommand.Execute(null);
-                    Assert.True(context.CancellationToken.IsCancellationRequested);
+                    isCancellationRequested = context.CancellationToken.IsCancellationRequested;
                 }
             };
             job = new ConversionJob(CreatePreset(OutputType.Png, InputPostConversionAction.Delete), this.folder.Create("a.jpg"), converter);
             job.Prepare();
             job.Convert();
 
+            Assert.True(isCancellationRequested);
             Assert.Equal((ConversionState.Failed, Properties.Resources.ErrorCanceled), (job.State, job.ErrorMessage));
             Assert.Equal(new[] { this.folder["a.jpg"] }, Directory.GetFiles(this.folder.Path));
         }

@@ -78,10 +78,10 @@ namespace FileConverter.Engines
                 line =>
                 {
                     lastLine = string.IsNullOrWhiteSpace(line) ? lastLine : line;
-                    hasStopped |= line.Contains("[fatal] ");
-                    if (firstError == null && FfmpegProcess.TryParseError(line, out string error))
+                    if (FfmpegProcess.TryParseError(line, out string error, out bool isFatal))
                     {
-                        firstError = error;
+                        firstError ??= error;
+                        hasStopped |= isFatal;
                     }
 
                     if (duration == TimeSpan.Zero && FfmpegProcess.TryParseDuration(line, out TimeSpan lineDuration))
@@ -91,7 +91,6 @@ namespace FileConverter.Engines
                 },
                 converted => this.Report(context, converted, duration));
 
-            // The exit code is 0 after some of the fatal errors.
             if (exitCode != 0 || hasStopped)
             {
                 Debug.Log($"ffmpeg exited with code {exitCode}.");
@@ -113,7 +112,7 @@ namespace FileConverter.Engines
         private bool HasCustomLogLevel()
         {
             return this.preset.GetSettingsValue<bool>(ConversionPreset.ConversionSettingKeys.EnableFFMPEGCustomCommand) &&
-                Regex.IsMatch(this.preset.GetSettingsValue<string>(ConversionPreset.ConversionSettingKeys.FFMPEGCustomCommand) ?? string.Empty, @"(^|\s)-(v|loglevel)\s");
+                Regex.IsMatch(this.preset.GetSettingsValue<string>(ConversionPreset.ConversionSettingKeys.FFMPEGCustomCommand) ?? string.Empty, @"(^|[\s""])-(v|loglevel)[\s""]");
         }
 
         private void Report(ConversionContext context, TimeSpan converted, TimeSpan total)

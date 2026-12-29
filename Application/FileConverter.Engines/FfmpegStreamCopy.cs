@@ -174,9 +174,19 @@ namespace FileConverter.Engines
                 line =>
                 {
                     // The timestamps are wrong when the parts removed from an edited video are copied too: ffmpeg only prints a warning.
-                    if (FfmpegProcess.TryParseError(line, out _) || line.Contains("Non-monotonic DTS") || line.Contains("Timestamps are unset"))
+                    if (line.Contains("Non-monotonic DTS") || line.Contains("Timestamps are unset"))
                     {
                         error = line;
+                    }
+
+                    // The recordings often start with some frames that can't be decoded: they can be copied anyway.
+                    if (FfmpegProcess.TryParseError(line, out string message, out bool isFatal))
+                    {
+                        context.Progress.KeepInputFile(message);
+                        if (isFatal || message.Replace(context.InputPath, string.Empty).Replace(context.OutputPath, string.Empty).Contains("Error"))
+                        {
+                            error = line;
+                        }
                     }
                 },
                 progress =>

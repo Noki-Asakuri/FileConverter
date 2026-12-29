@@ -29,7 +29,9 @@ namespace FileConverter.ConversionJobs
 
         private string[] outputFilePaths = Array.Empty<string>();
         private int outputIndex;
-        private string[] temporaryOutputPaths = Array.Empty<string>();
+
+        // Beside the output files, in folders that nothing else uses.
+        private readonly Dictionary<string, string> temporaryFolders = new Dictionary<string, string>();
         private bool keepInputFile;
         private bool isFinishing;
 
@@ -226,18 +228,10 @@ namespace FileConverter.ConversionJobs
 
             try
             {
-                string existingPath = this.outputFilePaths.FirstOrDefault(File.Exists);
-                if (existingPath != null)
-                {
-                    // Created since the preparation, by another application.
-                    throw new ConversionException($"The file '{existingPath}' already exists.");
-                }
-
-                // Another application can create a file with the final name during the conversion: neither overwrite it nor delete it.
-                this.temporaryOutputPaths = Array.ConvertAll(this.outputFilePaths, path => AddTemporarySuffix(path));
-                this.converter.Convert(new ConversionContext(this.InputFilePath, this.temporaryOutputPaths, this, this.cancellation.Token));
+                string[] temporaryPaths = Array.ConvertAll(this.outputFilePaths, this.GetTemporaryPath);
+                this.converter.Convert(new ConversionContext(this.InputFilePath, temporaryPaths, this, this.cancellation.Token));
                 this.cancellation.Token.ThrowIfCancellationRequested();
-                this.MoveOutputFiles();
+                this.MoveOutputFiles(temporaryPaths);
             }
             catch (Exception exception)
             {
@@ -253,6 +247,7 @@ namespace FileConverter.ConversionJobs
                 // Closes the documents, before moving or deleting the files.
                 this.converter.Dispose();
                 this.UsesCdDrive = false;
+                this.DeleteTemporaryFolders();
 
                 // Too late to cancel: the input file can be deleted now.
                 lock (this.stateLock)
@@ -323,20 +318,39 @@ namespace FileConverter.ConversionJobs
 
         private bool CanCancel() => this.State == ConversionState.InProgress && !this.isFinishing && this.converter.CanCancel;
 
-        private static string AddTemporarySuffix(string path) => PathHelpers.ReserveUniquePath(Path.ChangeExtension(path, null) + "_TEMP" + Path.GetExtension(path));
-
         /// <summary>
-        /// Give their final names to the output files.
+        /// Get where to create an output file. Its name is the final one, because some formats contain it.
         /// </summary>
-        private void MoveOutputFiles()
+        private string GetTemporaryPath(string outputPath)
         {
-            for (int index = 0; index < this.outputFilePaths.Length; index++)
+            string folder = Path.GetDirectoryName(outputPath);
+            if (!this.temporaryFolders.TryGetValue(folder, out string temporaryFolder))
             {
-                if (File.Exists(this.temporaryOutputPaths[index]))
+                temporaryFolder = Path.Combine(folder, "~" + Path.GetRandomFileName());
+                this.temporaryFolders.Add(folder, temporaryFolder);
+                Directory.CreateDirectory(temporaryFolder).Attributes |= FileAttributes.Hidden;
+            }
+
+            return Path.Combine(temporaryFolder, Path.GetFileName(outputPath));
+        }
+
+        private void MoveOutputFiles(string[] temporaryPaths)
+        {
+            for (int index = 0; index < temporaryPaths.Length; index++)
+            {
+                while (File.Exists(temporaryPaths[index]))
                 {
-                    // Fails when the file already exists.
-                    File.Move(this.temporaryOutputPaths[index], this.outputFilePaths[index]);
-                    this.createdOutputPaths.Add(this.outputFilePaths[index]);
+                    try
+                    {
+                        File.Move(temporaryPaths[index], this.outputFilePaths[index]);
+                        this.createdOutputPaths.Add(this.outputFilePaths[index]);
+                    }
+                    catch (IOException) when (File.Exists(this.outputFilePaths[index]))
+                    {
+                        // Created since the preparation, by another application or another conversion.
+                        this.outputFilePaths[index] = PathHelpers.ReserveUniquePath(this.outputFilePaths[index]);
+                        this.OnPropertyChanged(nameof(this.OutputFilePath));
+                    }
                 }
             }
 
@@ -358,7 +372,8 @@ namespace FileConverter.ConversionJobs
             // If the input file will be moved or deleted, change its name in order to keep the output name intact.
             if (path == this.InputFilePath && this.ConversionPreset.InputPostConversionAction != InputPostConversionAction.None)
             {
-                string temporaryPath = AddTemporarySuffix(this.InputFilePath);
+                string extension = Path.GetExtension(this.InputFilePath);
+                string temporaryPath = PathHelpers.ReserveUniquePath(Path.ChangeExtension(this.InputFilePath, null) + "_TEMP" + extension);
                 try
                 {
                     File.Move(this.initialInputPath, temporaryPath);
@@ -379,6 +394,23 @@ namespace FileConverter.ConversionJobs
 
             return PathHelpers.ReserveUniquePath(path);
         }
+
+        private void DeleteTemporaryFolders()
+        {
+            foreach (string folder in this.temporaryFolders.Values)
+            {
+                try
+                {
+                    Directory.Delete(folder, true);
+                }
+                catch (Exception exception)
+                {
+                    Debug.Log($"Can't delete the temporary folder '{folder}': {exception}.");
+                }
+            }
+        }
+
+        private bool HasMissingOutput() => this.createdOutputPaths.Count(File.Exists) < this.outputFilePaths.Length;
 
         private void Fail(string message)
         {
@@ -402,7 +434,7 @@ namespace FileConverter.ConversionJobs
             Debug.Log("Conversion Failed.");
 
             // Only delete the files created by this job.
-            foreach (string path in this.temporaryOutputPaths.Concat(this.createdOutputPaths))
+            foreach (string path in this.createdOutputPaths)
             {
                 try
                 {
@@ -428,7 +460,7 @@ namespace FileConverter.ConversionJobs
             this.UserState = Properties.Resources.ConversionStateDone;
             Debug.Log("Conversion Done!");
 
-            if (this.createdOutputPaths.Count < this.outputFilePaths.Length)
+            if (this.HasMissingOutput())
             {
                 Debug.LogError(Properties.Resources.ErrorCantFindOutputFiles);
             }
@@ -437,7 +469,7 @@ namespace FileConverter.ConversionJobs
         private void ApplyInputPostConversionAction()
         {
             InputPostConversionAction action = this.converter.CanRemoveInput ? this.ConversionPreset.InputPostConversionAction : InputPostConversionAction.None;
-            if (action != InputPostConversionAction.None && (this.keepInputFile || this.createdOutputPaths.Count < this.outputFilePaths.Length))
+            if (action != InputPostConversionAction.None && (this.keepInputFile || this.HasMissingOutput()))
             {
                 Debug.Log("The input file is kept, because it is damaged or some output files are missing.");
                 action = InputPostConversionAction.None;

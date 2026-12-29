@@ -133,9 +133,10 @@ namespace FileConverter.Tests
 
             job.Convert();
 
-            Assert.Equal(ConversionState.Failed, job.State);
+            Assert.Equal(ConversionState.Done, job.State);
             Assert.Equal("other", File.ReadAllText(this.folder["a.png"]));
-            Assert.Equal(new[] { this.folder["a.jpg"], this.folder["a.png"] }, Directory.GetFiles(this.folder.Path).Order());
+            Assert.Equal("output", File.ReadAllText(this.folder["a (2).png"]));
+            Assert.Equal(2, Directory.GetFileSystemEntries(this.folder.Path).Length);
         }
 
         [Fact]
@@ -181,7 +182,7 @@ namespace FileConverter.Tests
 
             Assert.True(isCancellationRequested);
             Assert.Equal((ConversionState.Failed, Properties.Resources.ErrorCanceled), (job.State, job.ErrorMessage));
-            Assert.Equal(new[] { this.folder["a.jpg"] }, Directory.GetFiles(this.folder.Path));
+            Assert.Equal(new[] { this.folder["a.jpg"] }, Directory.GetFileSystemEntries(this.folder.Path));
         }
 
         [Fact]

@@ -77,8 +77,8 @@ namespace FileConverter.Services
                 }
                 catch (Exception)
                 {
-                    // Replaced by the default ones, but the user could want to repair them.
-                    File.Move(UserData.SettingsPath, UserData.SettingsPath + ".bak", true);
+                    SetAsideUnreadableSettings();
+
                 }
 
                 if (userSettings != null)
@@ -156,6 +156,11 @@ namespace FileConverter.Services
             this.Settings = this.Load();
         }
 
+        /// <summary>
+        /// They are replaced by the default ones, but the user could want to repair them.
+        /// </summary>
+        private static void SetAsideUnreadableSettings() => File.Move(UserData.SettingsPath, UserData.SettingsPath + ".bak", true);
+
         private Settings Load()
         {
             Settings settings = null;
@@ -179,7 +184,7 @@ namespace FileConverter.Services
                         return null;
                     }
 
-                    File.Delete(UserData.SettingsPath);
+                    SetAsideUnreadableSettings();
                     return this.Load();
                 }
 

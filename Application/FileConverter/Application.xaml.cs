@@ -94,6 +94,9 @@ namespace FileConverter
 
             if (this.needToRunConversionThread)
             {
+                // The conversions can end before the display of these windows.
+                this.cancelAutoExit = this.showSettings || this.verbose;
+
                 // Start before displaying the window, that takes longer than a lot of conversions.
                 IConversionService conversionService = Ioc.Default.GetRequiredService<IConversionService>();
                 conversionService.ConversionJobsTerminated += this.ConversionService_ConversionJobsTerminated;

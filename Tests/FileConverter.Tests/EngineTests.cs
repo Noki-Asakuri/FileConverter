@@ -95,7 +95,7 @@ namespace FileConverter.Tests
 
         [Theory]
         [InlineData(null)]
-        [InlineData("-loglevel -level+error")]
+        [InlineData("\"-loglevel\" -level+error")]
         public void KeepsTheOriginalOfATruncatedSound(string customCommand)
         {
             // A header that announces one second of silence, but only half of it.
@@ -164,6 +164,7 @@ namespace FileConverter.Tests
             string french = Properties.Resources.ResourceManager.GetString("ConversionStateFailed", new CultureInfo("fr-FR"));
             Assert.NotEqual(english, french);
             Assert.Subset(Languages.GetSupportedCultures().Select(culture => culture.Name).ToHashSet(), new HashSet<string> { "en", "fr-FR", "zh-CN", "zh-TW" });
+            Assert.NotEqual(english, Properties.Resources.ResourceManager.GetString("ConversionStateFailed", new CultureInfo("ur")));
         }
 
         /// <summary>

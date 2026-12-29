@@ -5,6 +5,7 @@ namespace FileConverter.Tests
 {
     using System;
     using System.IO;
+    using System.Runtime.CompilerServices;
 
     /// <summary>
     /// The files of one test, deleted at the end.
@@ -12,6 +13,12 @@ namespace FileConverter.Tests
     internal sealed class TestFolder : IDisposable
     {
         public string Path { get; } = Directory.CreateTempSubdirectory("FileConverter-tests-").FullName;
+
+        /// <summary>
+        /// Don't write the logs with the ones of the user.
+        /// </summary>
+        [ModuleInitializer]
+        public static void IsolateUserData() => Environment.SetEnvironmentVariable("FILECONVERTER_DATA_FOLDER", System.IO.Path.Combine(AppContext.BaseDirectory, "UserData"));
 
         // Not in the folder of the tests, where the files of its .NET would be mixed with the ones of the application.
         public static string StuckProgramPath

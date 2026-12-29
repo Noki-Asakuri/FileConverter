@@ -80,10 +80,13 @@ namespace FileConverter.Tests
             Assert.Equal(new TimeSpan(0, 1, 2, 3, 450), duration);
             Assert.False(FfmpegProcess.TryParseDuration("[info]   Duration: N/A, bitrate: N/A", out _));
 
-            Assert.True(FfmpegProcess.TryParseError("[aac @ 000001] [error] Invalid data", out string error));
-            Assert.Equal("[aac @ 000001] Invalid data", error);
-            Assert.True(FfmpegProcess.TryParseError("[in#0/wav @ 000001] [warning] corrupt input packet in stream 0", out _));
-            Assert.False(FfmpegProcess.TryParseError("[aac @ 000001] [warning] An error?", out _));
+            Assert.True(FfmpegProcess.TryParseError("[aac @ 000001] [error] Invalid data", out string error, out bool isFatal));
+            Assert.Equal(("[aac @ 000001] Invalid data", false), (error, isFatal));
+            Assert.True(FfmpegProcess.TryParseError("[fatal] Exiting.", out _, out isFatal));
+            Assert.True(isFatal);
+            Assert.True(FfmpegProcess.TryParseError("[in#0/wav @ 000001] [warning] corrupt input packet in stream 0", out _, out _));
+            Assert.False(FfmpegProcess.TryParseError("[aac @ 000001] [warning] An error?", out _, out _));
+            Assert.False(FfmpegProcess.TryParseError("[info] Input #0, mp3, from '[fatal] song.mp3':", out _, out _));
 
             Assert.True(FfmpegProcess.TryParseProgress("out_time_us=1500000", out TimeSpan progress));
             Assert.Equal(TimeSpan.FromSeconds(1.5), progress);

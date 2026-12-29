@@ -21,8 +21,11 @@ namespace FileConverter.Engines
     {
         private static readonly Regex DurationRegex = new Regex(@"Duration:\s*(\d+):(\d\d):(\d\d)\.(\d\d)");
         
-        // The damaged packets are only warnings for some formats.
-        private static readonly Regex ErrorRegex = new Regex(@"\[(?:error|fatal|panic)\] |\[warning\] (?=.*corrupt)");
+        // "[aac @ 000001] [error] The message". The rest of the line can contain the name of a file, with the same words.
+        private static readonly Regex LevelRegex = new Regex(@"^((?:\[[^\]]* @ [^\]]*\] )*)\[(\w+)\] (.*)$");
+
+        // Some damaged files only give a warning.
+        private static readonly Regex DamageRegex = new Regex("corrupt|truncat|filesize and duration do not match", RegexOptions.IgnoreCase);
 
         private readonly string path;
 
@@ -45,11 +48,17 @@ namespace FileConverter.Engines
         /// <summary>
         /// Get the message of an error. Only with <see cref="FfmpegCommands.BaseArguments"/>, that adds the level of each line.
         /// </summary>
-        public static bool TryParseError(string line, out string message)
+        /// <param name="line">A line of the log.</param>
+        /// <param name="message">The line without its level, or null.</param>
+        /// <param name="isFatal">True if ffmpeg stops. Its exit code can be 0 anyway.</param>
+        public static bool TryParseError(string line, out string message, out bool isFatal)
         {
-            Match match = ErrorRegex.Match(line);
-            message = match.Success ? line.Remove(match.Index, match.Length) : null;
-            return match.Success;
+            Match match = LevelRegex.Match(line);
+            string level = match.Groups[2].Value;
+            isFatal = level is "fatal" or "panic";
+            bool isError = isFatal || level == "error" || (level == "warning" && DamageRegex.IsMatch(match.Groups[3].Value));
+            message = isError ? match.Groups[1].Value + match.Groups[3].Value : null;
+            return isError;
         }
 
         /// <summary>

@@ -23,9 +23,9 @@ namespace FileConverter.Tests
         /// </summary>
         [Theory]
         [InlineData(PdfMergeMode.NoBlankPage, "100 100 100 100 100 | 200 200 | 300")]
-        [InlineData(PdfMergeMode.MultipleOf2, "100 100 100 100 100 -100 | 200 200 | 300")]
-        [InlineData(PdfMergeMode.MultipleOf4, "100 100 100 100 100 -100 -100 -100 | 200 200 -200 -200 | 300")]
-        [InlineData(PdfMergeMode.MultipleOf8, "100 100 100 100 100 -100 -100 -100 | 200 200 -200 -200 -200 -200 -200 -200 | 300")]
+        [InlineData(PdfMergeMode.MultipleOf2, "100 100 100 100 100 -100 | 200 200 | 300 -300")]
+        [InlineData(PdfMergeMode.MultipleOf4, "100 100 100 100 100 -100 -100 -100 | 200 200 -200 -200 | 300 -300 -300 -300")]
+        [InlineData(PdfMergeMode.MultipleOf8, "100 100 100 100 100 -100 -100 -100 | 200 200 -200 -200 -200 -200 -200 -200 | 300 -300 -300 -300 -300 -300 -300 -300")]
         public void StartsEachFileOnANewSheet(PdfMergeMode mode, string expected)
         {
             ConversionJob job = this.Merge(mode, this.CreatePdf("a.pdf", 100, 5), this.CreatePdf("b.pdf", 200, 2), this.CreatePdf("c.pdf", 300, 1));

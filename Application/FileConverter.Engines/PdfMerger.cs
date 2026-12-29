@@ -76,7 +76,7 @@ namespace FileConverter.Engines
                     // Outside of AddDocument, to keep the message of the system when the file is not available.
                     using (FileStream input = File.OpenRead(context.InputPaths[index]))
                     {
-                        AddDocument(output, input, index < count - 1 ? this.pageMultiple : 1, context.CancellationToken);
+                        AddDocument(output, input, this.pageMultiple, context.CancellationToken);
                     }
                 }
 

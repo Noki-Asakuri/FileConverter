@@ -148,9 +148,9 @@ foreach ($process in $encoded, $truncated, $photo, $dpi, $dpiScale, $dpiTooHigh 
 Show-Step 'small conversions'
 if (-not $manyPages.WaitForExit(60000)) { $errors += 'Conversion of a document with many pages failed.' }
 if (-not $merge.WaitForExit(30000)) { $errors += 'The merge of documents failed.' }
-# 22 pages in each document, and 2 blank ones between them. The name comes from the first document.
+# 22 pages in each document, and 2 blank ones after each. The name comes from the first document.
 $mergedPages = @(& "$middleware\gs\gswin64c.exe" -q -sDEVICE=bbox -dNOPAUSE -dBATCH "$dir\merge 2 (2).pdf" 2>&1 | Select-String '%%BoundingBox').Count
-if ($mergedPages -ne 46) { $errors += "The merged document has $mergedPages pages instead of 46." }
+if ($mergedPages -ne 48) { $errors += "The merged document has $mergedPages pages instead of 48." }
 if (-not $archive.WaitForExit(10000)) { $errors += 'Conversion to gif with archive failed or is stuck.' }
 if (-not (Get-ChildItem $dir -Recurse -Filter archive.mp4 | Where-Object DirectoryName -ne $dir)) { $errors += 'archive.mp4 was not archived.' }
 if (-not $closed.WaitForExit(60000)) { $errors += 'The application is still running after its window has been closed.' }

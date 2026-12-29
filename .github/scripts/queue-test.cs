@@ -117,7 +117,7 @@ class Program
         wait.Start();
         Assert(wait.Join(10000), "a stuck ffmpeg stopped by the cancel");
         Assert(stuckJob.State == ConversionState.Failed, "a canceled job");
-        Assert(SlowTestJob.Maximum <= 2, "documents opened only when their conversion starts (" + SlowTestJob.Maximum + " at once)");
+        Assert(SlowTestJob.Maximum == 2, "documents opened only when their conversion starts (" + SlowTestJob.Maximum + " at once)");
     }
 
     static void Check(string folder, int setting, int processors, int images, int heavies, int total)

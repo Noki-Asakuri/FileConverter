@@ -279,8 +279,16 @@ namespace FileConverterExtension
         /// </summary>
         private static string GetPresetVersion()
         {
-            FileInfo file = new FileInfo(PathHelpers.UserSettingsFilePath);
-            return file.Exists ? $"{file.LastWriteTimeUtc.Ticks} {file.Length}" : PathHelpers.DefaultSettingsFilePath;
+            foreach (string path in new[] { PathHelpers.UserSettingsFilePath, PathHelpers.DefaultSettingsFilePath })
+            {
+                if (File.Exists(path))
+                {
+                    FileInfo file = new FileInfo(path);
+                    return $"{path} {file.LastWriteTimeUtc.Ticks} {file.Length}";
+                }
+            }
+
+            return string.Empty;
         }
 
         private static PresetReference[] LoadPresetReferences(out bool isUpToDate)

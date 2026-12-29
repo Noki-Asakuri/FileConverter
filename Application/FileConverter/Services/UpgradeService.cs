@@ -319,8 +319,11 @@ namespace FileConverter.Services
 
         private async Task DownloadFile(Uri uri, string path)
         {
-            using (HttpResponseMessage response = await HttpClient.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead).WaitAsync(UpgradeService.InstallerDownloadTimeout))
+            using (CancellationTokenSource timeout = new CancellationTokenSource(UpgradeService.InstallerDownloadTimeout))
+            using (HttpResponseMessage response = await HttpClient.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, timeout.Token))
             {
+                // It is only for the headers.
+                timeout.CancelAfter(Timeout.InfiniteTimeSpan);
                 response.EnsureSuccessStatusCode();
                 long? length = response.Content.Headers.ContentLength;
                 using (Stream source = await response.Content.ReadAsStreamAsync())

@@ -1,5 +1,5 @@
 <Version>
-    <Latest Major="2" Minor="6" Patch="0"/>
-    <URL>https://github.com/Noki-Asakuri/FileConverter/releases/download/v2.6/FileConverter-2.6-x64-setup.msi</URL>
-    <SHA256>b063d9b515541333ea664b77a52edb8d066ad9ea93d352e89b0ab08db9c610ee</SHA256>
+    <Latest Major="2" Minor="6" Patch="1"/>
+    <URL>https://github.com/Noki-Asakuri/FileConverter/releases/download/v2.6.1/FileConverter-2.6.1-x64-setup.msi</URL>
+    <SHA256>dab3fd5777ecd0461bb57b80fd99b4ed2106352bfb4b43e7ef5a7cb49df36f71</SHA256>
 </Version>

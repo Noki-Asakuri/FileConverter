@@ -1,5 +1,9 @@
 # Change Log
 
+## Version 2.6.1
+
+- Fixes: The blank pages were not added after the last file when merging pdf files.
+
 ## Version 2.6
 
 - New: Merge pdf files, with the presets of the "Merge Pdf" folder. Blank pages can be added after each file, so that the next one is printed on a new sheet (2, 4 or 8 pages per sheet). The bookmarks, the attachments and the links between the pages are not kept, so the original files are never deleted.

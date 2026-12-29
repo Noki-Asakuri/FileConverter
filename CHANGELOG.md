@@ -1,5 +1,11 @@
 # Change Log
 
+## Version 2.5.1
+
+- New: Smaller installer (about 100 MB instead of 117 MB).
+- Fixes: Crash when extracting the tracks of an audio CD.
+- Fixes: The installer stops on Windows 7 and 8.1, where the version 2.5 doesn't start. Use File Converter 2.4.4 on these versions of Windows.
+
 ## Version 2.5
 
 This version requires Windows 10 or later. Use File Converter 2.4.4 on Windows 7 and 8.1.

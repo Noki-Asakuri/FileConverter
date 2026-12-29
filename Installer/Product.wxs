@@ -29,6 +29,12 @@
             <ProgressText Action="PostInstallInit" Message="Initialize conversion presets" />
         </UI>
 
+        <!-- .NET 10 doesn't support the older versions. This value only exists since Windows 10: VersionNT is the same as on Windows 8.1. -->
+        <Property Id="WINDOWS10_OR_LATER" Secure="yes">
+            <RegistrySearch Id="WindowsMajorVersion" Root="HKLM" Key="SOFTWARE\Microsoft\Windows NT\CurrentVersion" Name="CurrentMajorVersionNumber" Type="raw" />
+        </Property>
+        <Launch Condition="Installed OR WINDOWS10_OR_LATER" Message="This version of [ProductName] requires Windows 10 or later. File Converter 2.4.4 is the last version for Windows 7 and 8.1." />
+
         <PropertyRef Id="WIX_IS_NETFRAMEWORK_48_OR_LATER_INSTALLED" />
         <Launch Condition="Installed OR WIX_IS_NETFRAMEWORK_48_OR_LATER_INSTALLED" Message="The menu of this application requires .NET Framework 4.8. Please install the .NET Framework then run this installer again." />
 

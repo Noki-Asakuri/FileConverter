@@ -19,6 +19,9 @@ namespace FileConverter.ConversionJobs
     /// </summary>
     public sealed class ConversionJob : ObservableObject, IConversionProgress
     {
+        // ImageMagick doesn't support the paths of more than 259 characters, and the name of the temporary folder is added to this one.
+        private const int MaximumPathLength = 240;
+
         private readonly IConverter converter;
         private readonly string initialInputPath;
         private readonly RelayCommand cancelCommand;
@@ -324,6 +327,13 @@ namespace FileConverter.ConversionJobs
         private string GetTemporaryPath(string outputPath)
         {
             string folder = Path.GetDirectoryName(outputPath);
+            string name = Path.GetFileName(outputPath);
+            if (outputPath.Length > MaximumPathLength)
+            {
+                folder = Path.GetTempPath();
+                name = Array.IndexOf(this.outputFilePaths, outputPath) + Path.GetExtension(name);
+            }
+
             if (!this.temporaryFolders.TryGetValue(folder, out string temporaryFolder))
             {
                 temporaryFolder = Path.Combine(folder, "~" + Path.GetRandomFileName());
@@ -331,7 +341,7 @@ namespace FileConverter.ConversionJobs
                 Directory.CreateDirectory(temporaryFolder).Attributes |= FileAttributes.Hidden;
             }
 
-            return Path.Combine(temporaryFolder, Path.GetFileName(outputPath));
+            return Path.Combine(temporaryFolder, name);
         }
 
         private void MoveOutputFiles(string[] temporaryPaths)

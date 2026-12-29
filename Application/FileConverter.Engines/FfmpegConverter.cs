@@ -112,7 +112,7 @@ namespace FileConverter.Engines
         private bool HasCustomLogLevel()
         {
             return this.preset.GetSettingsValue<bool>(ConversionPreset.ConversionSettingKeys.EnableFFMPEGCustomCommand) &&
-                Regex.IsMatch(this.preset.GetSettingsValue<string>(ConversionPreset.ConversionSettingKeys.FFMPEGCustomCommand) ?? string.Empty, @"(^|[\s""])-(v|loglevel)[\s""]");
+                Regex.IsMatch(this.preset.GetSettingsValue<string>(ConversionPreset.ConversionSettingKeys.FFMPEGCustomCommand) ?? string.Empty, @"(^|[\s""])-(v|loglevel)(?>[\s""]+)(?!(level\+)?(warning|info|verbose|debug)([\s""]|$))");
         }
 
         private void Report(ConversionContext context, TimeSpan converted, TimeSpan total)

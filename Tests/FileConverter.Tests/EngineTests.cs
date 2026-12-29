@@ -41,6 +41,16 @@ namespace FileConverter.Tests
         }
 
         [Fact]
+        public void ConvertsAnImageWithALongPath()
+        {
+            string path = this.folder[new string('a', 258 - this.folder.Path.Length - 5) + ".bmp"];
+            this.CreateImage(Path.GetFileName(path), 30, 20);
+            ConversionJob job = this.Convert(new ConversionPreset("Test", OutputType.Png, "bmp"), path);
+            Assert.True(job.State == ConversionState.Done, job.ErrorMessage);
+            Assert.Equal(new[] { path, Path.ChangeExtension(path, "png") }, Directory.GetFileSystemEntries(this.folder.Path).Order());
+        }
+
+        [Fact]
         public void TransformsAnImage()
         {
             ConversionPreset preset = new ConversionPreset("Test", OutputType.Png, "jpg");

@@ -78,7 +78,6 @@ namespace FileConverter.Services
                 catch (Exception)
                 {
                     SetAsideUnreadableSettings();
-
                 }
 
                 if (userSettings != null)

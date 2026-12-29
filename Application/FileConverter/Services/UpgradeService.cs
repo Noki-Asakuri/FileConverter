@@ -319,7 +319,7 @@ namespace FileConverter.Services
 
         private async Task DownloadFile(Uri uri, string path)
         {
-            using (HttpResponseMessage response = await HttpClient.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead))
+            using (HttpResponseMessage response = await HttpClient.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead).WaitAsync(UpgradeService.InstallerDownloadTimeout))
             {
                 response.EnsureSuccessStatusCode();
                 long? length = response.Content.Headers.ContentLength;

@@ -173,15 +173,12 @@ namespace FileConverter
         }
         public static IEnumerable<CultureInfo> GetSupportedCultures()
         {
-            // Get all cultures.
-            CultureInfo[] cultures = CultureInfo.GetCultures(CultureTypes.AllCultures);
-
-            // Return all culture for which satellite folder found with culture code.
-            foreach (CultureInfo cultureInfo in cultures)
+            // Look for the folders: CultureInfo.GetCultures doesn't contain some valid names, like zh-CN.
+            foreach (string folder in Directory.GetDirectories(AppContext.BaseDirectory))
             {
-                if (!string.IsNullOrEmpty(cultureInfo.Name) && File.Exists(Path.Combine(AppContext.BaseDirectory, cultureInfo.Name, "FileConverter.resources.dll")))
+                if (File.Exists(Path.Combine(folder, "FileConverter.resources.dll")))
                 {
-                    yield return cultureInfo;
+                    yield return CultureInfo.GetCultureInfo(Path.GetFileName(folder));
                 }
             }
         }

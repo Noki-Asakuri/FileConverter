@@ -6,6 +6,8 @@ namespace FileConverter.Tests
     using System.Globalization;
     using System.IO;
     using System.Linq;
+    using System.Security.AccessControl;
+    using System.Security.Principal;
     using System.Text.RegularExpressions;
     using System.Threading;
 
@@ -43,10 +45,19 @@ namespace FileConverter.Tests
         [Fact]
         public void ConvertsAnImageWithALongPath()
         {
+            // The output should have the permissions of its folder, not the ones of the temporary folder.
+            DirectoryInfo folder = new DirectoryInfo(this.folder.Path);
+            DirectorySecurity security = folder.GetAccessControl();
+            SecurityIdentifier everyone = new SecurityIdentifier(WellKnownSidType.WorldSid, null);
+            security.AddAccessRule(new FileSystemAccessRule(everyone, FileSystemRights.Read, InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
+            folder.SetAccessControl(security);
+
             string path = this.folder[new string('a', 258 - this.folder.Path.Length - 5) + ".bmp"];
             this.CreateImage(Path.GetFileName(path), 30, 20);
             ConversionJob job = this.Convert(new ConversionPreset("Test", OutputType.Png, "bmp"), path);
             Assert.True(job.State == ConversionState.Done, job.ErrorMessage);
+            AuthorizationRuleCollection rules = new FileInfo(job.OutputFilePath).GetAccessControl().GetAccessRules(true, true, typeof(SecurityIdentifier));
+            Assert.Contains(rules.Cast<FileSystemAccessRule>(), rule => rule.IdentityReference.Equals(everyone));
             Assert.Equal(new[] { path, Path.ChangeExtension(path, "png") }, Directory.GetFileSystemEntries(this.folder.Path).Order());
         }
 

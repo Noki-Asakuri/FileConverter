@@ -352,8 +352,18 @@ namespace FileConverter.ConversionJobs
                 {
                     try
                     {
-                        File.Move(temporaryPaths[index], this.outputFilePaths[index]);
+                        if (this.outputFilePaths[index].Length > MaximumPathLength)
+                        {
+                            // A file moved from the temporary folder of the user would keep its permissions.
+                            File.Copy(temporaryPaths[index], this.outputFilePaths[index], false);
+                        }
+                        else
+                        {
+                            File.Move(temporaryPaths[index], this.outputFilePaths[index]);
+                        }
+
                         this.createdOutputPaths.Add(this.outputFilePaths[index]);
+                        break;
                     }
                     catch (IOException) when (File.Exists(this.outputFilePaths[index]))
                     {

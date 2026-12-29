@@ -16,7 +16,9 @@ namespace FileConverter.Engines
     internal sealed class AudioCd : IDisposable
     {
         internal const int AudioSectorSize = 2352;
-        internal const int TocSize = 4 + (100 * TocEntrySize);
+
+        // CDROM_TOC is 804 bytes long, but some adapters only accept the multiples of 8.
+        internal const int TocSize = 808;
 
         private const int TocEntrySize = 8;
         private const int SectorsPerSecond = 75;
@@ -70,9 +72,9 @@ namespace FileConverter.Engines
         /// <summary>
         /// Gives the first sector and the number of sectors of a track.
         /// </summary>
-        /// <param name="lastSessionTrack">The first track of the last session.</param>
+        /// <param name="secondSessionTrack">The first track of the second session, or 0.</param>
         /// <returns>False when the disc doesn't have this track.</returns>
-        internal static bool TryFindTrack(ReadOnlySpan<byte> toc, int track, int lastSessionTrack, out int firstSector, out int sectorCount)
+        internal static bool TryFindTrack(ReadOnlySpan<byte> toc, int track, int secondSessionTrack, out int firstSector, out int sectorCount)
         {
             int firstTrack = toc[2];
             int lastTrack = toc[3];
@@ -86,7 +88,7 @@ namespace FileConverter.Engines
             // The entry after the last track is the end of the disc.
             firstSector = GetSector(toc, track - firstTrack);
             sectorCount = GetSector(toc, track - firstTrack + 1) - firstSector;
-            if (track + 1 == lastSessionTrack)
+            if (track + 1 == secondSessionTrack)
             {
                 sectorCount -= SessionGapSectorCount;
             }
@@ -129,12 +131,13 @@ namespace FileConverter.Engines
         }
 
         /// <summary>
-        /// Reads the number of the first track of the last session. It is the first track of the disc when there is only one session.
+        /// Reads the number of the first track of the second session. Returns 0 when the disc doesn't have exactly two sessions: the gaps
+        /// are different after the other sessions, and it is better to fail to read a gap than to lose the end of a track.
         /// </summary>
-        public int ReadLastSessionTrack()
+        public int ReadSecondSessionTrack()
         {
-            byte[] session = new byte[4 + TocEntrySize]; // CDROM_TOC_SESSION_DATA
-            return this.Control(IoctlGetLastSession, null, session) ? session[4 + 2] : 0;
+            byte[] session = new byte[16]; // CDROM_TOC_SESSION_DATA, that is 12 bytes long: see TocSize.
+            return this.Control(IoctlGetLastSession, null, session) && session[3] == 2 ? session[4 + 2] : 0;
         }
 
         /// <summary>

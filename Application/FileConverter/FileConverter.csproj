@@ -41,8 +41,9 @@
   <!-- .NET is the largest part of the installer after ffmpeg. These files of .NET are never used here: the trimming of .NET doesn't support WPF. -->
   <Target Name="RemoveUnusedRuntimeFiles" AfterTargets="ResolveRuntimePackAssets">
     <ItemGroup>
-      <!-- Debuggers, and the alternative garbage collectors. -->
-      <UnusedRuntimeFile Include="Microsoft.DiaSymReader.Native.amd64;mscordaccore;mscordbi;clrgc;clrgcexp" />
+      <!-- The alternative garbage collectors, and the files that only the debuggers need. -->
+      <UnusedRuntimeFile Include="clrgc;clrgcexp" />
+      <UnusedRuntimeFile Include="Microsoft.DiaSymReader.Native.amd64;mscordaccore;mscordbi" Condition=" '$(Configuration)' == 'Release' " />
       <!-- Databases, mails, servers and other libraries that nothing calls. -->
       <UnusedRuntimeFile Include="System.Data.Common;System.Transactions.Local;PresentationFramework-SystemData;System.DirectoryServices;System.Net.Mail;System.Net.HttpListener" />
       <UnusedRuntimeFile Include="Microsoft.VisualBasic.Core;System.Linq.Parallel;System.Linq.AsyncEnumerable;System.Threading.Tasks.Dataflow;System.Diagnostics.EventLog.Messages" />
@@ -53,7 +54,7 @@
       <UnusedRuntimeFiles>;@(UnusedRuntimeFile);</UnusedRuntimeFiles>
     </PropertyGroup>
     <ItemGroup>
-      <UnusedRuntimePackAsset Include="@(RuntimePackAsset)" Condition=" $(UnusedRuntimeFiles.Contains(';%(Filename);')) or $([System.String]::Copy('%(Filename)').StartsWith('mscordaccore_')) " />
+      <UnusedRuntimePackAsset Include="@(RuntimePackAsset)" Condition=" $(UnusedRuntimeFiles.Contains(';%(Filename);')) or ('$(Configuration)' == 'Release' and $([System.String]::Copy('%(Filename)').StartsWith('mscordaccore_'))) " />
       <RuntimePackAsset Remove="@(UnusedRuntimePackAsset)" />
       <ReferenceCopyLocalPaths Remove="@(UnusedRuntimePackAsset)" />
     </ItemGroup>

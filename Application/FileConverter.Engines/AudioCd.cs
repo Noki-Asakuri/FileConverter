@@ -24,8 +24,11 @@ namespace FileConverter.Engines
         // The sector 0 is two seconds after the beginning of the disc.
         private const int FirstSectorOffset = 2 * SectorsPerSecond;
 
-        // The drives refuse to read much more than 64 KB at once.
+        // About 30 KB, because the drives limit the size of a read.
         private const int SectorsPerRead = 13;
+
+        // The end of the audio session and the beginning of the data one, on the discs that have both.
+        private const int SessionGapSectorCount = 11400;
 
         // The position of a sector is given as if it contained data, even for the audio ones.
         private const int DataSectorSize = 2048;
@@ -81,6 +84,11 @@ namespace FileConverter.Engines
             // The entry after the last track is the end of the disc.
             firstSector = GetSector(toc, track - firstTrack);
             sectorCount = GetSector(toc, track - firstTrack + 1) - firstSector;
+            if (track < lastTrack && !IsData(toc, track - firstTrack) && IsData(toc, track - firstTrack + 1))
+            {
+                sectorCount -= SessionGapSectorCount;
+            }
+
             return sectorCount > 0;
         }
 
@@ -159,6 +167,8 @@ namespace FileConverter.Engines
 
             this.handle.Dispose();
         }
+
+        private static bool IsData(ReadOnlySpan<byte> toc, int index) => (toc[4 + (index * TocEntrySize) + 1] & 4) != 0;
 
         private static int GetSector(ReadOnlySpan<byte> toc, int index)
         {

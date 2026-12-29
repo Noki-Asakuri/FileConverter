@@ -30,6 +30,21 @@ namespace FileConverter.Tests
         }
 
         [Fact]
+        public void GapBeforeADataTrackIsNotRead()
+        {
+            byte[] toc = new byte[AudioCd.TocSize];
+            toc[2] = 1;
+            toc[3] = 2;
+            SetPosition(toc, 0, 0, 2, 0);
+            SetPosition(toc, 1, 3, 3, 0);
+            toc[4 + 8 + 1] = 0x14; // Data
+            SetPosition(toc, 2, 3, 23, 10);
+
+            Assert.True(AudioCd.TryFindTrack(toc, 1, out _, out int sectorCount));
+            Assert.Equal(13575 - 11400, sectorCount);
+        }
+
+        [Fact]
         public void WavHeaderDescribesTheAudio()
         {
             using MemoryStream stream = new MemoryStream();

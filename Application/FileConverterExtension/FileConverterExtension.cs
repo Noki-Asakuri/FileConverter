@@ -255,8 +255,10 @@ namespace FileConverterExtension
                 string version = GetPresetVersion();
                 if (cachedPresetReferences == null || cachedPresetVersion != version)
                 {
-                    cachedPresetReferences = LoadPresetReferences();
-                    cachedPresetVersion = version;
+                    cachedPresetReferences = LoadPresetReferences(out bool isUpToDate);
+
+                    // Try again next time when the settings can't be read, they are probably being saved.
+                    cachedPresetVersion = isUpToDate ? version : null;
                 }
 
                 this.presetReferences = cachedPresetReferences ?? new PresetReference[0];
@@ -272,8 +274,9 @@ namespace FileConverterExtension
             return file.Exists ? $"{file.LastWriteTimeUtc.Ticks} {file.Length}" : PathHelpers.DefaultSettingsFilePath;
         }
 
-        private static PresetReference[] LoadPresetReferences()
+        private static PresetReference[] LoadPresetReferences(out bool isUpToDate)
         {
+            isUpToDate = true;
             foreach (string path in new[] { PathHelpers.UserSettingsFilePath, PathHelpers.DefaultSettingsFilePath })
             {
                 try
@@ -287,6 +290,7 @@ namespace FileConverterExtension
                 catch
                 {
                     // Can't handle this error in the explorer extension.
+                    isUpToDate = false;
                 }
             }
 

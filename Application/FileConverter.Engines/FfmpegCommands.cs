@@ -102,8 +102,9 @@ namespace FileConverter.Engines
                 case OutputType.Webm:
                     // https://trac.ffmpeg.org/wiki/Encode/VP9
                     // The quality is between 0 (highest) and 63 (lowest). Replace the maximum quality by a lossless compression.
+                    // The default speed is very slow, for almost the same quality.
                     string vp9 = videoQuality == 63 ? "-lossless 1" : $"-crf {63 - videoQuality} -b:v 0";
-                    return SinglePass(input, output, $"-c:v libvpx-vp9 {vp9}", Audio(preset, () => $"-c:a libvorbis -qscale:a {VorbisQuality(audioBitrate)}"), Filter(preset));
+                    return SinglePass(input, output, $"-c:v libvpx-vp9 -row-mt 1 -cpu-used 2 {vp9}", Audio(preset, () => $"-c:a libvorbis -qscale:a {VorbisQuality(audioBitrate)}"), Filter(preset));
 
                 default:
                     throw new NotSupportedException($"ffmpeg is not used to create {preset.OutputType} files.");

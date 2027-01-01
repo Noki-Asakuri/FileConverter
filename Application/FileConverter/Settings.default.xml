@@ -1269,7 +1269,7 @@
         <Settings Key="VideoScale" Value="1" />
         <Settings Key="VideoRotation" Value="0" />
         <Settings Key="EnableFFMPEGCustomCommand" Value="True" />
-        <Settings Key="FFMPEGCustomCommand" Value="-c:v libvpx-vp9 -crf 23 -b:v 0 -c:a libvorbis -qscale:a 5 -vf &quot;scale=1280:720,format=yuv420p&quot;" />
+        <Settings Key="FFMPEGCustomCommand" Value="-c:v libvpx-vp9 -row-mt 1 -cpu-used 2 -crf 23 -b:v 0 -c:a libvorbis -qscale:a 5 -vf &quot;scale=1280:720,format=yuv420p&quot;" />
         <OutputFileNameTemplate>(p)(f) (720p)</OutputFileNameTemplate>
     </ConversionPreset>
     <ConversionPreset Name="Scale 720p/To Ogv" OutputType="Ogv" IsDefaultSettings="true">
@@ -1411,7 +1411,7 @@
         <Settings Key="VideoScale" Value="1" />
         <Settings Key="VideoRotation" Value="0" />
         <Settings Key="EnableFFMPEGCustomCommand" Value="True" />
-        <Settings Key="FFMPEGCustomCommand" Value="-c:v libvpx-vp9 -crf 23 -b:v 0 -c:a libvorbis -qscale:a 5 -vf &quot;scale=1920:1080,format=yuv420p&quot;" />
+        <Settings Key="FFMPEGCustomCommand" Value="-c:v libvpx-vp9 -row-mt 1 -cpu-used 2 -crf 23 -b:v 0 -c:a libvorbis -qscale:a 5 -vf &quot;scale=1920:1080,format=yuv420p&quot;" />
         <OutputFileNameTemplate>(p)(f) (1080p)</OutputFileNameTemplate>
     </ConversionPreset>
     <ConversionPreset Name="Scale 1080p/To Ogv" OutputType="Ogv" IsDefaultSettings="true">

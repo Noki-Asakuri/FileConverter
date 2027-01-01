@@ -39,7 +39,7 @@ namespace FileConverter.Engines
             pngPreset.SetSettingsValue(Keys.ImageMaximumSize, "256");
 
             using (TemporaryFile png = new TemporaryFile(Path.GetFileName(context.OutputPath) + ".png"))
-            using (MagickConverter magick = new MagickConverter(pngPreset, this.options, context.InputPath))
+            using (MagickConverter magick = new MagickConverter(pngPreset, this.options, context.InputPath, isIntermediate: true))
             {
                 magick.Convert(context.CreatePart(context.InputPath, new[] { png.Path }, 0));
                 context.CancellationToken.ThrowIfCancellationRequested();

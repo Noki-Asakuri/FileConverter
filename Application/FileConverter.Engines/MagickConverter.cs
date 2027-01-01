@@ -29,13 +29,21 @@ namespace FileConverter.Engines
 
         private readonly ConversionPreset preset;
         private readonly PdfPageCounter pageCounter;
+        private readonly PdfRenderer renderer;
         private readonly bool isPdf;
+        private readonly bool isIntermediate;
         private int pageCount;
 
-        public MagickConverter(ConversionPreset preset, EngineOptions options, string inputPath)
+        /// <param name="preset">The preset.</param>
+        /// <param name="options">The programs to use.</param>
+        /// <param name="inputPath">The file to convert.</param>
+        /// <param name="isIntermediate">True if the output is only read by another converter, then deleted.</param>
+        public MagickConverter(ConversionPreset preset, EngineOptions options, string inputPath, bool isIntermediate = false)
         {
             this.preset = preset;
             this.pageCounter = new PdfPageCounter(options);
+            this.renderer = new PdfRenderer(options);
+            this.isIntermediate = isIntermediate;
             this.isPdf = Formats.GetExtension(inputPath) == "pdf";
         }
 
@@ -174,7 +182,7 @@ namespace FileConverter.Engines
             context.Progress.SetStatus(Properties.Resources.ConversionStateConversion);
             context.Progress.Report(0f, string.Format(Properties.Resources.ProgressPages, 0, this.pageCount));
 
-            PdfBatches batches = PdfBatches.Create(dpi, this.pageCount, new FileInfo(context.InputPath).Length, PdfWorkerCount);
+            PdfBatches batches = PdfBatches.Create(dpi, this.pageCount, PdfWorkerCount);
             int nextPageIndex = 0;
             int convertedPageCount = 0;
             Exception firstException = null;
@@ -240,26 +248,32 @@ namespace FileConverter.Engines
 
         private void ConvertPages(ConversionContext context, float dpi, int firstPageIndex, int count, Action onPageConverted)
         {
-            MagickReadSettings settings = new MagickReadSettings
+            DirectoryInfo folder = Directory.CreateTempSubdirectory("FileConverter-");
+            try
             {
-                Density = new Density(dpi),
-                FrameIndex = (uint)firstPageIndex,
-                FrameCount = (uint)count
-            };
-
-            using (MagickImageCollection images = new MagickImageCollection())
-            {
-                images.Read(context.InputPath, settings);
-                if (images.Count != count)
-                {
-                    throw new ConversionException($"Can't read the pages {firstPageIndex + 1} to {firstPageIndex + count} of the document.");
-                }
-
+                string[] pages = this.renderer.Render(context.InputPath, dpi, firstPageIndex, count, folder.FullName, context.CancellationToken);
                 for (int index = 0; index < count && !context.CancellationToken.IsCancellationRequested; index++)
                 {
                     Debug.Log($"Write page {firstPageIndex + index + 1}/{this.pageCount}.");
-                    this.TransformAndWrite((MagickImage)images[index], context.OutputPaths[firstPageIndex + index], context, onProgress: null);
+                    using (MagickImage image = new MagickImage(pages[index]))
+                    {
+                        // The rendered pages don't contain their resolution.
+                        image.Density = new Density(dpi);
+                        this.TransformAndWrite(image, context.OutputPaths[firstPageIndex + index], context, onProgress: null);
+                    }
+
                     onPageConverted();
+                }
+            }
+            finally
+            {
+                try
+                {
+                    folder.Delete(true);
+                }
+                catch (Exception exception)
+                {
+                    Debug.Log($"Can't delete the temporary folder '{folder.FullName}': {exception.Message}");
                 }
             }
         }
@@ -300,6 +314,11 @@ namespace FileConverter.Engines
             switch (this.preset.OutputType)
             {
                 case OutputType.Avif:
+                    // Twice as fast as the default speed, for almost the same quality and size.
+                    image.Settings.SetDefine(MagickFormat.Heic, "speed", "7");
+                    image.Quality = this.preset.GetSettingsValue<uint>(Keys.ImageQuality);
+                    break;
+
                 case OutputType.Jpg:
                 case OutputType.Webp:
                     image.Quality = this.preset.GetSettingsValue<uint>(Keys.ImageQuality);
@@ -308,7 +327,7 @@ namespace FileConverter.Engines
                 case OutputType.Png:
                     // http://stackoverflow.com/questions/27267073/imagemagick-lossless-max-compression-for-png
                     // It is slow for a small gain with the pages of a document. It is lossless in both cases.
-                    image.Quality = this.isPdf ? 75u : 95u;
+                    image.Quality = this.isIntermediate ? 15u : this.isPdf ? 75u : 95u;
                     break;
 
                 case OutputType.Pdf:
@@ -325,32 +344,20 @@ namespace FileConverter.Engines
     }
 
     /// <summary>
-    /// How the pages of a document are shared between the threads, rather than loading the whole document in memory.
+    /// How the pages of a document are shared between the threads, rather than rendering the whole document before writing the first image.
     /// </summary>
     internal sealed record PdfBatches(int Size, int WorkerCount)
     {
         private const float HighDpi = 300f;
         private const int MaximumSize = 4;
-        private const int MaximumSizeForHugeFiles = 24;
-        private const long MaximumCopiedSize = 10L * 1024 * 1024 * 1024;
 
-        public static PdfBatches Create(float dpi, int pageCount, long fileSize, int maximumWorkerCount)
+        public static PdfBatches Create(float dpi, int pageCount, int maximumWorkerCount)
         {
-            // The memory used by a page depends on the square of the resolution: read less pages at once when it is high.
+            // The disk space used by a rendered page depends on the square of the resolution: render less pages at once when it is high.
             float highDpiFactor = Math.Max(1f, (dpi * dpi) / (HighDpi * HighDpi));
             int maximumSize = Math.Max(1, (int)(MaximumSize / highDpiFactor));
             int size = Math.Max(1, Math.Min(maximumSize, pageCount / maximumWorkerCount));
-            int workerCount = maximumWorkerCount;
-
-            // ImageMagick copies the whole file each time some pages are read: use less but bigger batches when the file is huge.
-            int minimumSize = (int)Math.Min(MaximumSizeForHugeFiles / highDpiFactor, (fileSize * pageCount) / MaximumCopiedSize);
-            if (minimumSize > size)
-            {
-                size = minimumSize;
-                workerCount = Math.Min(2, workerCount);
-            }
-
-            return new PdfBatches(size, Math.Min(workerCount, (pageCount + size - 1) / size));
+            return new PdfBatches(size, Math.Min(maximumWorkerCount, (pageCount + size - 1) / size));
         }
     }
 }

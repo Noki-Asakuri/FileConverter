@@ -8,6 +8,7 @@ namespace FileConverter.Engines
     using System.Globalization;
     using System.IO;
     using System.Linq;
+    using System.Text;
     using System.Threading;
     using System.Threading.Tasks;
 
@@ -32,6 +33,22 @@ namespace FileConverter.Engines
         }
 
         /// <summary>
+        /// Ghostscript can't open all the paths (some Unicode characters, more than 259 characters): copy these documents in the folder.
+        /// </summary>
+        /// <returns>The path to give to <see cref="Render"/>, with the same folder.</returns>
+        public static string MakeReadable(string pdfPath, string folder)
+        {
+            const string CopyName = "document.pdf";
+            if (pdfPath.Length < 260 && Ascii.IsValid(pdfPath))
+            {
+                return pdfPath;
+            }
+
+            File.Copy(pdfPath, Path.Combine(folder, CopyName));
+            return CopyName;
+        }
+
+        /// <summary>
         /// Render some pages in uncompressed images.
         /// </summary>
         /// <returns>The path of each page, in the folder.</returns>
@@ -39,6 +56,8 @@ namespace FileConverter.Engines
         {
             ProcessStartInfo startInfo = new ProcessStartInfo(this.options.GhostscriptPath)
             {
+                // The paths given to Ghostscript are relative to this folder, because it can contain the name of the user.
+                WorkingDirectory = folder,
                 CreateNoWindow = true,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
@@ -49,10 +68,11 @@ namespace FileConverter.Engines
             {
                 "-q", "-dBATCH", "-dNOPAUSE", "-dSAFER", "-sDEVICE=ppmraw",
                 "-dMaxBitmap=500000000", "-dAlignToPixels=0", "-dGridFitTT=2", "-dTextAlphaBits=4", "-dGraphicsAlphaBits=4",
+                "-dPrinted=false", // What is displayed on the screen: otherwise some annotations and form fields are missing.
                 string.Create(CultureInfo.InvariantCulture, $"-r{dpi}"),
                 $"-dFirstPage={firstPageIndex + 1}",
                 $"-dLastPage={firstPageIndex + count}",
-                $"-sOutputFile={Path.Combine(folder.Replace("%", "%%"), "%d.ppm")}",
+                $"-sOutputFile={firstPageIndex}-%d.ppm",
                 pdfPath,
             };
             Array.ForEach(arguments, startInfo.ArgumentList.Add);
@@ -65,7 +85,7 @@ namespace FileConverter.Engines
                 process.WaitForExit();
                 cancellationToken.ThrowIfCancellationRequested();
 
-                string[] pages = Enumerable.Range(1, count).Select(number => Path.Combine(folder, $"{number}.ppm")).ToArray();
+                string[] pages = Enumerable.Range(1, count).Select(number => Path.Combine(folder, $"{firstPageIndex}-{number}.ppm")).ToArray();
                 if (process.ExitCode != 0 || !pages.All(File.Exists))
                 {
                     Debug.Log($"Ghostscript exit code: {process.ExitCode}, output: {output.Result}{errors}");

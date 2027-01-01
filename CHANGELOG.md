@@ -3,8 +3,9 @@
 ## Next version
 
 - New: Faster conversions of the Pdf and Office documents to images (up to several times faster), and to Webm and Avif (about twice as fast, for almost the same quality).
-- New: The pages of the documents have a white background in the Png, Webp and Avif images, instead of a transparent one.
+- New: The pages of the documents have a white background in the Png, Webp and Avif images, instead of a transparent one. The CMYK documents are converted to RGB images.
 - Fixes: The text was jagged when converting a Pdf or Office document to Jpg.
+
 ## Version 2.6.1
 
 - Fixes: The blank pages were not added after the last file when merging pdf files.

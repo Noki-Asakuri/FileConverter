@@ -120,10 +120,10 @@ namespace FileConverter.Tests
                     graphics.DrawLine(new XPen(XColors.Black, 5), 100, 100, 300, 250);
                 }
 
-                document.Save(this.folder["100% é.pdf"]);
+                document.Save(this.folder["100% é ไทย 😀.pdf"]);
             }
 
-            ConversionJob job = this.Convert(new ConversionPreset("Test", outputType, "pdf"), this.folder["100% é.pdf"]);
+            ConversionJob job = this.Convert(new ConversionPreset("Test", outputType, "pdf"), this.folder["100% é ไทย 😀.pdf"]);
 
             Assert.True(job.State == ConversionState.Done, job.ErrorMessage);
             using (MagickImage image = new MagickImage(job.OutputFilePath))
@@ -148,7 +148,9 @@ namespace FileConverter.Tests
             PdfRenderer renderer = new PdfRenderer(new EngineOptions { GhostscriptPath = TestFolder.StuckProgramPath });
             using (CancellationTokenSource cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(1)))
             {
+                Stopwatch watch = Stopwatch.StartNew();
                 Assert.ThrowsAny<OperationCanceledException>(() => renderer.Render(this.folder.Create("stuck.pdf"), 200, 0, 1, this.folder.Path, cancellation.Token));
+                Assert.True(watch.Elapsed < TimeSpan.FromSeconds(30));
             }
         }
 

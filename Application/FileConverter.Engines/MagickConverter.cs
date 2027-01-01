@@ -187,6 +187,8 @@ namespace FileConverter.Engines
             int convertedPageCount = 0;
             Exception firstException = null;
             object batchLock = new object();
+            DirectoryInfo folder = Directory.CreateTempSubdirectory("FileConverter-");
+            string pdfPath = null;
 
             void OnPageConverted()
             {
@@ -218,7 +220,7 @@ namespace FileConverter.Engines
                             nextPageIndex += batches.Size;
                         }
 
-                        this.ConvertPages(context, dpi, firstPageIndex, Math.Min(batches.Size, this.pageCount - firstPageIndex), OnPageConverted);
+                        this.ConvertPages(context, pdfPath, folder.FullName, dpi, firstPageIndex, Math.Min(batches.Size, this.pageCount - firstPageIndex), OnPageConverted);
                     }
                     catch (Exception exception)
                     {
@@ -235,35 +237,12 @@ namespace FileConverter.Engines
                 }
             }
 
-            Thread[] threads = Enumerable.Range(0, batches.WorkerCount).Select(_ => new Thread(ConvertBatches) { Name = "PdfPagesThread" }).ToArray();
-            Array.ForEach(threads, thread => thread.Start());
-            Array.ForEach(threads, thread => thread.Join());
-
-            context.CancellationToken.ThrowIfCancellationRequested();
-            if (firstException != null)
-            {
-                throw new ConversionException(firstException.Message);
-            }
-        }
-
-        private void ConvertPages(ConversionContext context, float dpi, int firstPageIndex, int count, Action onPageConverted)
-        {
-            DirectoryInfo folder = Directory.CreateTempSubdirectory("FileConverter-");
             try
             {
-                string[] pages = this.renderer.Render(context.InputPath, dpi, firstPageIndex, count, folder.FullName, context.CancellationToken);
-                for (int index = 0; index < count && !context.CancellationToken.IsCancellationRequested; index++)
-                {
-                    Debug.Log($"Write page {firstPageIndex + index + 1}/{this.pageCount}.");
-                    using (MagickImage image = new MagickImage(pages[index]))
-                    {
-                        // The rendered pages don't contain their resolution.
-                        image.Density = new Density(dpi);
-                        this.TransformAndWrite(image, context.OutputPaths[firstPageIndex + index], context, onProgress: null);
-                    }
-
-                    onPageConverted();
-                }
+                pdfPath = PdfRenderer.MakeReadable(context.InputPath, folder.FullName);
+                Thread[] threads = Enumerable.Range(0, batches.WorkerCount).Select(_ => new Thread(ConvertBatches) { Name = "PdfPagesThread" }).ToArray();
+                Array.ForEach(threads, thread => thread.Start());
+                Array.ForEach(threads, thread => thread.Join());
             }
             finally
             {
@@ -275,6 +254,31 @@ namespace FileConverter.Engines
                 {
                     Debug.Log($"Can't delete the temporary folder '{folder.FullName}': {exception.Message}");
                 }
+            }
+
+            context.CancellationToken.ThrowIfCancellationRequested();
+            if (firstException != null)
+            {
+                throw new ConversionException(firstException.Message);
+            }
+        }
+
+        private void ConvertPages(ConversionContext context, string pdfPath, string folder, float dpi, int firstPageIndex, int count, Action onPageConverted)
+        {
+            string[] pages = this.renderer.Render(pdfPath, dpi, firstPageIndex, count, folder, context.CancellationToken);
+            for (int index = 0; index < count && !context.CancellationToken.IsCancellationRequested; index++)
+            {
+                Debug.Log($"Write page {firstPageIndex + index + 1}/{this.pageCount}.");
+                using (MagickImage image = new MagickImage(pages[index]))
+                {
+                    // The rendered pages don't contain their resolution.
+                    image.Density = new Density(dpi);
+                    this.TransformAndWrite(image, context.OutputPaths[firstPageIndex + index], context, onProgress: null);
+                }
+
+                // They are big: don't wait for the end of the document.
+                File.Delete(pages[index]);
+                onPageConverted();
             }
         }
 

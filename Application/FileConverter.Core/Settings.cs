@@ -53,9 +53,11 @@ namespace FileConverter
             this.Clean();
             defaultSettings.Clean();
             previousSettings.Clean();
+            ConversionPreset[] slowWebmPresets = GetSlowWebmPresets(defaultSettings);
             foreach (ConversionPreset preset in this.conversionPresets)
             {
                 if (preset.IsDefaultSettings && !defaultSettings.conversionPresets.Any(preset.HasSameContent) &&
+                    !slowWebmPresets.Any(preset.HasSameContent) &&
                     !(comesFromOldVersion && previousSettings.conversionPresets.Any(preset.HasSameContent)))
                 {
                     preset.IsDefaultSettings = false;
@@ -90,6 +92,21 @@ namespace FileConverter
             }
 
             this.ModifiedPresetsDetected = true;
+        }
+
+        /// <summary>
+        /// The default presets of the versions 2.6.1 and before, when their Webm commands didn't choose the speed of the encoder.
+        /// </summary>
+        private static ConversionPreset[] GetSlowWebmPresets(Settings defaultSettings)
+        {
+            const string SpeedOptions = " -row-mt 1 -cpu-used 2";
+            const string Key = ConversionPreset.ConversionSettingKeys.FFMPEGCustomCommand;
+            return defaultSettings.conversionPresets.Where(preset => preset.GetSettingsValue(Key)?.Contains(SpeedOptions) == true).Select(preset =>
+            {
+                ConversionPreset slowPreset = new ConversionPreset(preset.ShortName, preset) { InputPostConversionAction = preset.InputPostConversionAction };
+                slowPreset.SetSettingsValue(Key, preset.GetSettingsValue(Key).Replace(SpeedOptions, string.Empty));
+                return slowPreset;
+            }).ToArray();
         }
 
         public Settings Merge(Settings settings)

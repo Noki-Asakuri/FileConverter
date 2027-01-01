@@ -16,6 +16,9 @@ namespace FileConverter.Tests
 
     using ImageMagick;
 
+    using PdfSharp.Drawing;
+    using PdfSharp.Pdf;
+
     using Xunit;
 
     /// <summary>
@@ -103,6 +106,54 @@ namespace FileConverter.Tests
             Assert.Equal(5, widths.Distinct().Count());
         }
 
+        [Theory]
+        [InlineData(OutputType.Avif)]
+        [InlineData(OutputType.Jpg)]
+        [InlineData(OutputType.Png)]
+        [InlineData(OutputType.Webp)]
+        public void RendersSmoothPagesOnAWhiteBackground(OutputType outputType)
+        {
+            using (PdfDocument document = new PdfDocument())
+            {
+                using (XGraphics graphics = XGraphics.FromPdfPage(document.AddPage()))
+                {
+                    graphics.DrawLine(new XPen(XColors.Black, 5), 100, 100, 300, 250);
+                }
+
+                document.Save(this.folder["100% é ไทย 😀.pdf"]);
+            }
+
+            ConversionJob job = this.Convert(new ConversionPreset("Test", outputType, "pdf"), this.folder["100% é ไทย 😀.pdf"]);
+
+            Assert.True(job.State == ConversionState.Done, job.ErrorMessage);
+            using (MagickImage image = new MagickImage(job.OutputFilePath))
+            using (IPixelCollection<ushort> pixels = image.GetPixels())
+            {
+                Assert.True(image.IsOpaque);
+                Assert.True(pixels.GetPixel(0, 0).ToColor().R > 65000);
+
+                // The edges of the line are blended with the background.
+                int grayCount = Enumerable.Range(0, (int)image.Width).Count(x => pixels.GetPixel(x, (int)image.Height / 5).ToColor().R is > 15000 and < 50000);
+                Assert.InRange(grayCount, 1, 20);
+                if (outputType is OutputType.Jpg or OutputType.Png)
+                {
+                    Assert.Equal(200, image.Density.ChangeUnits(DensityUnit.PixelsPerInch).X, 0.5);
+                }
+            }
+        }
+
+        [Fact]
+        public void StopsGhostscriptWhenTheConversionIsCanceled()
+        {
+            PdfRenderer renderer = new PdfRenderer(new EngineOptions { GhostscriptPath = TestFolder.StuckProgramPath });
+            using (CancellationTokenSource cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(1)))
+            {
+                Stopwatch watch = Stopwatch.StartNew();
+                Assert.ThrowsAny<OperationCanceledException>(() => renderer.Render(this.folder.Create("stuck.pdf"), 200, 0, 1, this.folder.Path, cancellation.Token));
+                Assert.True(watch.Elapsed < TimeSpan.FromSeconds(30));
+            }
+        }
+
         [Fact]
         public void ExplainsTheFailureOfADamagedFile()
         {
@@ -159,14 +210,13 @@ namespace FileConverter.Tests
         }
 
         [Theory]
-        [InlineData(200, 100, 1000000, 4, 4)]
-        [InlineData(200, 5, 1000000, 1, 4)]
-        [InlineData(600, 100, 1000000, 1, 4)]
-        [InlineData(200, 1, 1000000, 1, 1)]
-        [InlineData(200, 1000, 300000000, 24, 2)]
-        public void SharesThePagesBetweenTheThreads(float dpi, int pages, long fileSize, int size, int workers)
+        [InlineData(200, 100, 4, 4)]
+        [InlineData(200, 5, 1, 4)]
+        [InlineData(600, 100, 1, 4)]
+        [InlineData(200, 1, 1, 1)]
+        public void SharesThePagesBetweenTheThreads(float dpi, int pages, int size, int workers)
         {
-            Assert.Equal(new PdfBatches(size, workers), PdfBatches.Create(dpi, pages, fileSize, 4));
+            Assert.Equal(new PdfBatches(size, workers), PdfBatches.Create(dpi, pages, 4));
         }
 
         [Fact]

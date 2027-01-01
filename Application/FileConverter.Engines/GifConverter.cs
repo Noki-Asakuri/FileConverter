@@ -42,7 +42,7 @@ namespace FileConverter.Engines
             }
 
             using (TemporaryFile png = new TemporaryFile(Path.GetFileName(context.OutputPath) + ".png"))
-            using (MagickConverter magick = new MagickConverter(new ConversionPreset("To compatible image", OutputType.Png), this.options, context.InputPath))
+            using (MagickConverter magick = new MagickConverter(new ConversionPreset("To compatible image", OutputType.Png), this.options, context.InputPath, isIntermediate: true))
             {
                 // The colors are indexed before the creation of the gif.
                 context.Progress.SetStepCount(3);
